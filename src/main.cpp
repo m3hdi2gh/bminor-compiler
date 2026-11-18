@@ -1,0 +1,120 @@
+// bminor - front end for the B-Minor language.
+//
+// This file only handles the command line: it decides which stage to run
+// and on which file. The stages themselves live in their own modules.
+
+#include <fstream>
+#include <iostream>
+#include <sstream>
+#include <string>
+
+namespace {
+
+enum class Mode {
+    None,
+    Tokens,         // print the token stream
+    Ast,            // print the abstract syntax tree
+    HighlightAnsi,  // coloured source for the terminal
+    HighlightHtml   // coloured source as a standalone HTML file
+};
+
+struct Options {
+    Mode mode = Mode::None;
+    std::string inputPath;
+    std::string outputPath;  // only used with --highlight=html
+};
+
+void printUsage(std::ostream& out) {
+    out << "Usage: bminor <mode> <file> [-o <output>]\n"
+        << "\n"
+        << "Modes:\n"
+        << "  --tokens           print the token stream of <file>\n"
+        << "  --ast              print the abstract syntax tree of <file>\n"
+        << "  --highlight=ansi   print <file> with ANSI colours\n"
+        << "  --highlight=html   write <file> as highlighted HTML\n"
+        << "\n"
+        << "Options:\n"
+        << "  -o <output>        output file for --highlight=html\n"
+        << "  --help             show this message\n";
+}
+
+// Fills `options` from argv. Returns false and prints a message
+// when the arguments do not make sense.
+bool parseArguments(int argc, char** argv, Options& options) {
+    for (int i = 1; i < argc; ++i) {
+        const std::string arg = argv[i];
+
+        if (arg == "--tokens") {
+            options.mode = Mode::Tokens;
+        } else if (arg == "--ast") {
+            options.mode = Mode::Ast;
+        } else if (arg == "--highlight=ansi") {
+            options.mode = Mode::HighlightAnsi;
+        } else if (arg == "--highlight=html") {
+            options.mode = Mode::HighlightHtml;
+        } else if (arg == "-o") {
+            if (i + 1 >= argc) {
+                std::cerr << "bminor: -o needs a file name\n";
+                return false;
+            }
+            options.outputPath = argv[++i];
+        } else if (!arg.empty() && arg[0] == '-') {
+            std::cerr << "bminor: unknown option '" << arg << "'\n";
+            return false;
+        } else if (options.inputPath.empty()) {
+            options.inputPath = arg;
+        } else {
+            std::cerr << "bminor: more than one input file given\n";
+            return false;
+        }
+    }
+
+    if (options.mode == Mode::None) {
+        std::cerr << "bminor: no mode given\n";
+        return false;
+    }
+    if (options.inputPath.empty()) {
+        std::cerr << "bminor: no input file given\n";
+        return false;
+    }
+    return true;
+}
+
+// Reads the whole file into `text`. Returns false if it cannot be opened.
+bool readFile(const std::string& path, std::string& text) {
+    std::ifstream file(path, std::ios::binary);
+    if (!file) {
+        return false;
+    }
+    std::ostringstream buffer;
+    buffer << file.rdbuf();
+    text = buffer.str();
+    return true;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    for (int i = 1; i < argc; ++i) {
+        if (std::string(argv[i]) == "--help") {
+            printUsage(std::cout);
+            return 0;
+        }
+    }
+
+    Options options;
+    if (!parseArguments(argc, argv, options)) {
+        printUsage(std::cerr);
+        return 1;
+    }
+
+    std::string source;
+    if (!readFile(options.inputPath, source)) {
+        std::cerr << "bminor: cannot open '" << options.inputPath << "'\n";
+        return 1;
+    }
+
+    // The stages are added one by one in the following steps.
+    std::cerr << "bminor: this mode is not implemented yet\n";
+    return 1;
+}

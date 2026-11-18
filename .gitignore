@@ -1,0 +1,14 @@
+# Build output
+build/
+cmake-build-*/
+*.exe
+*.o
+*.obj
+
+# Generated highlighter output
+*.out.html
+
+# Editor and IDE files
+.idea/
+.vscode/
+*.swp
