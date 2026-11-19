@@ -7,6 +7,11 @@
 #include <iostream>
 #include <sstream>
 #include <string>
+#include <vector>
+
+#include "diagnostics.hpp"
+#include "lexer.hpp"
+#include "token.hpp"
 
 namespace {
 
@@ -92,6 +97,19 @@ bool readFile(const std::string& path, std::string& text) {
     return true;
 }
 
+// One token per line, followed by its line and column: KW(return) 3:5
+void printTokens(const std::vector<Token>& tokens, std::ostream& out) {
+    for (const Token& token : tokens) {
+        out << tokenToString(token) << ' ' << token.loc.line << ':' << token.loc.column << '\n';
+    }
+}
+
+void printDiagnostics(const DiagnosticList& diagnostics, std::ostream& out) {
+    for (const Diagnostic& diagnostic : diagnostics.items()) {
+        out << diagnostic.toString() << '\n';
+    }
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -114,7 +132,18 @@ int main(int argc, char** argv) {
         return 1;
     }
 
-    // The stages are added one by one in the following steps.
-    std::cerr << "bminor: this mode is not implemented yet\n";
-    return 1;
+    DiagnosticList diagnostics;
+    Lexer lexer(options.inputPath, source, diagnostics);
+    const std::vector<Token> tokens = lexer.tokenize();
+
+    if (options.mode == Mode::Tokens) {
+        printTokens(tokens, std::cout);
+    } else {
+        // The other stages are added one by one in the following steps.
+        std::cerr << "bminor: this mode is not implemented yet\n";
+        return 1;
+    }
+
+    printDiagnostics(diagnostics, std::cerr);
+    return diagnostics.hasErrors() ? 1 : 0;
 }

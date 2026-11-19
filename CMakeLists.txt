@@ -10,6 +10,8 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_executable(bminor
     src/main.cpp
     src/token.cpp
+    src/diagnostics.cpp
+    src/lexer.cpp
 )
 
 target_include_directories(bminor PRIVATE include)
