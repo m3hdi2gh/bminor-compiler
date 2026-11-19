@@ -9,6 +9,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # shows up here as an explicit change.
 add_executable(bminor
     src/main.cpp
+    src/token.cpp
 )
 
 target_include_directories(bminor PRIVATE include)
