@@ -26,6 +26,8 @@ private:
     Token scanNumber();
     Token scanString();
     Token scanChar();
+    Token scanLineComment();
+    Token scanBlockComment();
     Token scanInvalid();
     std::size_t findClosingQuote() const;
 

@@ -72,6 +72,14 @@ Token Lexer::scanToken() {
             return scanString();
         case '\'':
             return scanChar();
+        case '/':
+            if (match('/')) {
+                return scanLineComment();
+            }
+            if (match('*')) {
+                return scanBlockComment();
+            }
+            return makeToken(TokenType::Operator);
 
         // Longest match: when the next character completes a two-character
         // operator, it becomes part of the token.
@@ -102,7 +110,6 @@ Token Lexer::scanToken() {
             return token;
         }
         case '*':
-        case '/':
         case '%':
         case '^':
             return makeToken(TokenType::Operator);
@@ -243,6 +250,26 @@ std::size_t Lexer::findClosingQuote() const {
         }
     }
     return std::string::npos;
+}
+
+// Line comment: from // to the end of the line. The line break is not part
+// of the comment.
+Token Lexer::scanLineComment() {
+    while (!atEnd() && !isLineBreak(peek())) {
+        advance();
+    }
+    return makeToken(TokenType::Comment);
+}
+
+// Block comment: from /* to the first */, so comments do not nest. If the
+// file ends first, the comment runs to the end of the file.
+Token Lexer::scanBlockComment() {
+    while (!atEnd()) {
+        if (advance() == '*' && match('/')) {
+            return makeToken(TokenType::Comment);
+        }
+    }
+    return errorToken(TokenType::Comment, "unterminated block comment");
 }
 
 // A character that cannot start any token.
