@@ -23,6 +23,12 @@ bool isLetter(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') 
 
 bool isLineBreak(char c) { return c == '\n' || c == '\r'; }
 
+// In UTF-8, a character outside ASCII is one lead byte (11xxxxxx) followed
+// by one to three continuation bytes (10xxxxxx).
+bool isLeadByte(char c) { return (static_cast<unsigned char>(c) & 0xC0) == 0xC0; }
+
+bool isContinuationByte(char c) { return (static_cast<unsigned char>(c) & 0xC0) == 0x80; }
+
 // The character that an escape stands for: \n is a line feed, \0 is the
 // null character, and a backslash before any other character gives that
 // character itself, so \t is just the letter t.
@@ -272,8 +278,15 @@ Token Lexer::scanBlockComment() {
     return errorToken(TokenType::Comment, "unterminated block comment");
 }
 
-// A character that cannot start any token.
+// A character that cannot start any token. If it is the first byte of a
+// UTF-8 character, the rest of that character is read too, so that it gives
+// one token and one error.
 Token Lexer::scanInvalid() {
+    if (isLeadByte(source_[tokenStart_])) {
+        while (isContinuationByte(peek()) && pos_ - tokenStart_ < 4) {
+            advance();
+        }
+    }
     Token token = makeToken(TokenType::Invalid);
     error(token, "unexpected character " + describeCharacter(token.lexeme));
     return token;
@@ -284,7 +297,9 @@ bool Lexer::atEnd() const { return pos_ >= source_.size(); }
 char Lexer::peek() const { return atEnd() ? '\0' : source_[pos_]; }
 
 // Reads one character and keeps the line and column up to date. A new line
-// starts after LF, so both LF and CR LF line endings work.
+// starts after LF, so both LF and CR LF line endings work. The continuation
+// bytes of a UTF-8 character do not move the column, so a character such as
+// a Persian letter counts as one column.
 char Lexer::advance() {
     if (atEnd()) {
         return '\0';
@@ -293,7 +308,7 @@ char Lexer::advance() {
     if (c == '\n') {
         line_++;
         column_ = 1;
-    } else {
+    } else if (!isContinuationByte(c)) {
         column_++;
     }
     return c;
