@@ -1,0 +1,13 @@
+invalid/lexical_errors.bminor:2:16: error: unexpected character '@'
+invalid/lexical_errors.bminor:3:16: error: unexpected character '&' (did you mean '&&'?)
+invalid/lexical_errors.bminor:3:20: error: unexpected character '|' (did you mean '||'?)
+invalid/lexical_errors.bminor:4:13: error: unterminated string literal
+invalid/lexical_errors.bminor:5:11: error: empty character literal
+invalid/lexical_errors.bminor:6:11: error: character literal must contain one ASCII character or one escape
+invalid/lexical_errors.bminor:7:11: error: missing closing quote in character literal
+invalid/lexical_errors.bminor:8:14: error: integer literal out of range (maximum is 9223372036854775807)
+invalid/lexical_errors.bminor:9:11: error: character literal must contain one ASCII character or one escape
+invalid/lexical_errors.bminor:10:14: error: unexpected character 0xDB 0xB5
+invalid/lexical_errors.bminor:11:13: error: string literal longer than 256 characters
+invalid/lexical_errors.bminor:12:1: error: identifier longer than 256 characters
+invalid/lexical_errors.bminor:13:17: error: unterminated block comment

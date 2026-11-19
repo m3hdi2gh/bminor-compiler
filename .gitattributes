@@ -1,0 +1,4 @@
+# B-Minor sources and the expected test outputs keep LF line endings on
+# every system, because the tests compare the output text exactly.
+*.bminor text eol=lf
+tests/expected/* text eol=lf

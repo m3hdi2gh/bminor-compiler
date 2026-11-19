@@ -31,6 +31,15 @@ bminor --highlight=ansi <file>              print the source with ANSI colours
 bminor --highlight=html <file> -o out.html  write highlighted HTML
 ```
 
+## Tests
+
+After building, run the tests from the build folder:
+
+```
+cd build
+ctest --output-on-failure
+```
+
 ## Documentation
 
 - [Lexical specification](docs/lexical-spec.md): token categories, regular expressions,

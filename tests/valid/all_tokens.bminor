@@ -1,0 +1,29 @@
+/* Every kind of token that a valid B-Minor program can contain.
+   A block comment can span several lines. */
+
+// Integer, Boolean, character and string literals.
+count: integer = 007;
+largest: integer = 9223372036854775807;
+done: boolean = false;
+newline: char = '\n';
+quote: char = '\'';
+greeting: string = "say \"hi\"\n";
+values: array [3] integer = {1, 2, 3};
+
+// Words that only look like keywords are identifiers.
+returnx: integer = 1;
+Return: integer = 2;
+
+/* سلام */ check: function boolean (a: integer, b: integer) = {
+    a++;
+    b--;
+    return a<=b && a>=b || a==b && a!=b || !(a<b) && a>b;
+}
+
+main: function integer () = {
+    x: integer = values[0] + 2 - 3 * 4 / 5 % 6 ^ 7;
+    x = -x;
+    if (check(x, returnx)) print greeting, newline; else print "no";
+    for (x = 0; x < 3; x++) print x;
+    return 0;
+}

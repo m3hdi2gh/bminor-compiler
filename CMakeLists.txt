@@ -5,19 +5,24 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-# Source files are listed one by one so that every new module
-# shows up here as an explicit change.
-add_executable(bminor
-    src/main.cpp
+if(MSVC)
+    add_compile_options(/W4)
+else()
+    add_compile_options(-Wall -Wextra -Wpedantic)
+endif()
+
+# The compiler stages are a library, so that both the bminor program and
+# the tests can use them. Source files are listed one by one so that every
+# new module shows up here as an explicit change.
+add_library(bminor_core STATIC
     src/token.cpp
     src/diagnostics.cpp
     src/lexer.cpp
 )
+target_include_directories(bminor_core PUBLIC include)
 
-target_include_directories(bminor PRIVATE include)
+add_executable(bminor src/main.cpp)
+target_link_libraries(bminor PRIVATE bminor_core)
 
-if(MSVC)
-    target_compile_options(bminor PRIVATE /W4)
-else()
-    target_compile_options(bminor PRIVATE -Wall -Wextra -Wpedantic)
-endif()
+enable_testing()
+add_subdirectory(tests)
