@@ -31,6 +31,11 @@ bminor --highlight=ansi <file>              print the source with ANSI colours
 bminor --highlight=html <file> -o out.html  write highlighted HTML
 ```
 
+## Documentation
+
+- [Lexical specification](docs/lexical-spec.md): token categories, regular expressions,
+  matching rules, the lexer's DFA and lexical errors.
+
 ## Layout
 
 ```
