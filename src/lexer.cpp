@@ -51,7 +51,55 @@ Token Lexer::scanToken() {
     if (isDigit(c)) {
         return scanNumber();
     }
-    return scanInvalid();
+
+    switch (c) {
+        // Longest match: when the next character completes a two-character
+        // operator, it becomes part of the token.
+        case '+':
+        case '-':
+            match(c);  // ++ or --
+            return makeToken(TokenType::Operator);
+        case '<':
+        case '>':
+        case '!':
+            match('=');  // <= >= !=
+            return makeToken(TokenType::Operator);
+        case '=':
+            if (match('=')) {
+                return makeToken(TokenType::Operator);  // ==
+            }
+            return makeToken(TokenType::Assign);
+        case '&':
+        case '|': {
+            if (match(c)) {
+                return makeToken(TokenType::Operator);  // && or ||
+            }
+            // A single & or | is not a B-Minor operator.
+            Token token = makeToken(TokenType::Invalid);
+            const std::string doubled(2, c);
+            error(token,
+                  "unexpected character '" + token.lexeme + "' (did you mean '" + doubled + "'?)");
+            return token;
+        }
+        case '*':
+        case '/':
+        case '%':
+        case '^':
+            return makeToken(TokenType::Operator);
+
+        case '(': return makeToken(TokenType::LParen);
+        case ')': return makeToken(TokenType::RParen);
+        case '{': return makeToken(TokenType::LBrace);
+        case '}': return makeToken(TokenType::RBrace);
+        case '[': return makeToken(TokenType::LBracket);
+        case ']': return makeToken(TokenType::RBracket);
+        case ',': return makeToken(TokenType::Comma);
+        case ';': return makeToken(TokenType::Semicolon);
+        case ':': return makeToken(TokenType::Colon);
+
+        default:
+            return scanInvalid();
+    }
 }
 
 // Word state. The whole word is read with the identifier pattern and then
