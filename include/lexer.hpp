@@ -24,7 +24,10 @@ private:
     Token scanToken();
     Token scanWord();
     Token scanNumber();
+    Token scanString();
+    Token scanChar();
     Token scanInvalid();
+    std::size_t findClosingQuote() const;
 
     // Reading helpers. peek() returns '\0' past the end of the source.
     bool atEnd() const;
@@ -34,6 +37,7 @@ private:
 
     void skipWhitespace();
     Token makeToken(TokenType type) const;
+    Token errorToken(TokenType type, const std::string& message);
     void error(Token& token, const std::string& message);
 
     std::string fileName_;

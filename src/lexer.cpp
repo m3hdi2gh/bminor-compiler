@@ -21,6 +21,21 @@ bool isDigit(char c) { return c >= '0' && c <= '9'; }
 
 bool isLetter(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_'; }
 
+bool isLineBreak(char c) { return c == '\n' || c == '\r'; }
+
+// The character that an escape stands for: \n is a line feed, \0 is the
+// null character, and a backslash before any other character gives that
+// character itself, so \t is just the letter t.
+char escapeValue(char c) {
+    if (c == 'n') {
+        return '\n';
+    }
+    if (c == '0') {
+        return '\0';
+    }
+    return c;
+}
+
 }  // namespace
 
 Lexer::Lexer(std::string fileName, std::string source, DiagnosticList& diagnostics)
@@ -53,6 +68,11 @@ Token Lexer::scanToken() {
     }
 
     switch (c) {
+        case '"':
+            return scanString();
+        case '\'':
+            return scanChar();
+
         // Longest match: when the next character completes a two-character
         // operator, it becomes part of the token.
         case '+':
@@ -142,6 +162,89 @@ Token Lexer::scanNumber() {
     return token;
 }
 
+// String state. The opening quote is already read. A string ends at the
+// closing quote and cannot contain a line break: if the line or the file
+// ends first, the string is unterminated and the token stops before the
+// line break.
+Token Lexer::scanString() {
+    std::string value;
+    while (!atEnd() && !isLineBreak(peek())) {
+        char c = advance();
+        if (c == '"') {
+            Token token = makeToken(TokenType::String);
+            token.stringValue = value;
+            if (value.size() > kMaxLength) {
+                error(token, "string literal longer than 256 characters");
+            }
+            return token;
+        }
+        if (c == '\\') {
+            if (atEnd() || isLineBreak(peek())) {
+                break;
+            }
+            c = escapeValue(advance());
+        }
+        value += c;
+    }
+    Token token = errorToken(TokenType::String, "unterminated string literal");
+    token.stringValue = value;
+    return token;
+}
+
+// Character state. The opening quote is already read. A character literal
+// holds one character or one escape, followed by the closing quote.
+Token Lexer::scanChar() {
+    if (match('\'')) {
+        return errorToken(TokenType::Char, "empty character literal");
+    }
+    if (atEnd() || isLineBreak(peek())) {
+        return errorToken(TokenType::Char, "missing closing quote in character literal");
+    }
+
+    char value = advance();
+    if (value == '\\') {
+        if (atEnd() || isLineBreak(peek())) {
+            return errorToken(TokenType::Char, "missing closing quote in character literal");
+        }
+        value = escapeValue(advance());
+    }
+    if (match('\'')) {
+        Token token = makeToken(TokenType::Char);
+        token.charValue = value;
+        return token;
+    }
+
+    // No closing quote right after the character. If another quote comes
+    // later on this line, the literal runs up to it and has too many
+    // characters; otherwise the literal ends here without its quote.
+    const std::size_t quote = findClosingQuote();
+    if (quote == std::string::npos) {
+        return errorToken(TokenType::Char, "missing closing quote in character literal");
+    }
+    while (pos_ <= quote) {
+        advance();
+    }
+    return errorToken(TokenType::Char,
+                      "character literal must contain one ASCII character or one escape");
+}
+
+// The position of the next ' on the current line, or npos if there is none.
+// A quote after a backslash is escaped and does not count.
+std::size_t Lexer::findClosingQuote() const {
+    std::size_t i = pos_;
+    while (i < source_.size() && !isLineBreak(source_[i])) {
+        if (source_[i] == '\'') {
+            return i;
+        }
+        if (source_[i] == '\\' && i + 1 < source_.size() && !isLineBreak(source_[i + 1])) {
+            i += 2;  // skip the escaped character
+        } else {
+            i += 1;
+        }
+    }
+    return std::string::npos;
+}
+
 // A character that cannot start any token.
 Token Lexer::scanInvalid() {
     Token token = makeToken(TokenType::Invalid);
@@ -191,6 +294,13 @@ Token Lexer::makeToken(TokenType type) const {
     token.lexeme = source_.substr(tokenStart_, pos_ - tokenStart_);
     token.loc = tokenLoc_;
     token.offset = tokenStart_;
+    return token;
+}
+
+// Like makeToken(), for a token that has a lexical error.
+Token Lexer::errorToken(TokenType type, const std::string& message) {
+    Token token = makeToken(type);
+    error(token, message);
     return token;
 }
 
