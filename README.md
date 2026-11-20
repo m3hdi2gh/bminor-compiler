@@ -44,6 +44,8 @@ ctest --output-on-failure
 
 - [Lexical specification](docs/lexical-spec.md): token categories, regular expressions,
   matching rules, the lexer's DFA and lexical errors.
+- [Grammar](docs/grammar.md): the EBNF grammar, operator precedence and the LL(1)
+  analysis behind the parser.
 
 ## Layout
 
