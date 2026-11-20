@@ -1,0 +1,39 @@
+// One syntax error in each numbered part. Each must be reported once, and the
+// code around it must still be parsed.
+
+// 1. A missing semicolon.
+a: integer = 1
+b: integer = 2;
+
+// 2. A function body without its '='.
+f: function void () {
+    print a;
+}
+
+// 3. A parameter written in C order, as on slide 14.
+writechar: function void ( char c );
+
+g: function void () = {
+    // 4. A while loop, which B-Minor does not have.
+    while (a < 10) a++;
+
+    // 5. Extra tokens in a statement.
+    a = 5 6 7;
+
+    // 6. Only a variable or an array element can be assigned to.
+    a + 1 = 2;
+
+    // 7. An else without an if.
+    else print a;
+
+    print b;
+}
+
+// 8. A statement outside of any function.
+a = 3;
+
+// 9. A missing ')', and a block that is still open at the end of the file.
+main: function integer () = {
+    if (a > 0 {
+        return a;
+    }

@@ -1,7 +1,14 @@
-# Unit tests for the lexer, written in C++.
+# Unit tests, written in C++.
 add_executable(lexer_tests lexer_tests.cpp)
 target_link_libraries(lexer_tests PRIVATE bminor_core)
 add_test(NAME lexer_unit_tests COMMAND lexer_tests)
+
+add_executable(parser_tests parser_tests.cpp)
+target_link_libraries(parser_tests PRIVATE bminor_core)
+add_test(NAME parser_unit_tests COMMAND parser_tests ${CMAKE_CURRENT_SOURCE_DIR})
+
+# A test that runs longer than this has most likely hit an endless loop.
+set_tests_properties(lexer_unit_tests parser_unit_tests PROPERTIES TIMEOUT 30)
 
 # Golden tests: run bminor on one input file and compare what it prints with
 # the files in expected/: <name>.out holds the expected standard output and
@@ -16,6 +23,7 @@ function(add_golden_test name mode input)
             -D EXPECTED=expected/${name}
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run_golden_test.cmake
         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(${name} PROPERTIES TIMEOUT 30)
 endfunction()
 
 # The two examples on page 9 of the project statement.
@@ -33,3 +41,8 @@ add_golden_test(ast_factorial --ast valid/factorial.bminor)
 add_golden_test(ast_slide_examples --ast valid/slide_examples.bminor)
 add_golden_test(ast_precedence --ast valid/precedence.bminor)
 add_golden_test(ast_all_kinds --ast valid/all_tokens.bminor)
+
+# Recovery from syntax errors: the example on page 13 of the project
+# statement, and a file with one error in each of its nine parts.
+add_golden_test(ast_page13 --ast invalid/page13.bminor)
+add_golden_test(ast_syntax_errors --ast invalid/syntax_errors.bminor)

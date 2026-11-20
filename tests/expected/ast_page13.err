@@ -1,0 +1,2 @@
+invalid/page13.bminor:1:14: error: expected expression, got ';'
+invalid/page13.bminor:5:5: error: missing ')' before '{'
