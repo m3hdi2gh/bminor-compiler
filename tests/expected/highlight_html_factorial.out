@@ -10,7 +10,7 @@ pre { font-family: Consolas, 'Courier New', monospace; font-size: 15px;
 .kw { color: #569cd6; font-weight: bold; }
 .type { color: #4ec9b0; }
 .var { color: #d4d4d4; }
-.fn { color: #dcdcaa; }
+.fn { color: #e5c07b; }
 .num, .bool { color: #ff9e3b; }
 .lit { color: #98c379; }
 .op { color: #c8c8c8; }

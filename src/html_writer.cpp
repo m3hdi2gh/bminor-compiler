@@ -31,7 +31,7 @@ const char* const kStyle =
     ".kw { color: #569cd6; font-weight: bold; }\n"
     ".type { color: #4ec9b0; }\n"
     ".var { color: #d4d4d4; }\n"
-    ".fn { color: #dcdcaa; }\n"
+    ".fn { color: #e5c07b; }\n"
     ".num, .bool { color: #ff9e3b; }\n"
     ".lit { color: #98c379; }\n"
     ".op { color: #c8c8c8; }\n"
