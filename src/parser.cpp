@@ -723,9 +723,15 @@ bool Parser::expect(TokenType type, const char* text) {
 // parser has recovered, further errors are not reported, because they are
 // most often caused by the first one. For the same reason an error right
 // next to a token that the lexer has already reported is not reported again:
-// an unterminated string, for example, has swallowed the ';' after it.
+// an unterminated string, for example, has swallowed the ';' after it. And an
+// error that repeats the previous one exactly, such as a second missing '}'
+// at the end of the file, is reported only once.
 void Parser::error(const std::string& message) {
-    if (!panicking_ && !afterLexicalError_[current_]) {
+    const std::vector<Diagnostic>& reported = diagnostics_.items();
+    const bool repeated = !reported.empty() && reported.back().message == message &&
+                          reported.back().loc.line == peek().loc.line &&
+                          reported.back().loc.column == peek().loc.column;
+    if (!panicking_ && !afterLexicalError_[current_] && !repeated) {
         diagnostics_.error(peek().loc, message);
     }
     panicking_ = true;
