@@ -177,6 +177,7 @@ std::unique_ptr<TypeNode> Parser::parseType() {
 std::unique_ptr<TypeNode> Parser::parseValueType() {
     auto type = std::make_unique<TypeNode>();
     type->loc = peek().loc;
+    type->token = position();
     if (matchKeyword("integer")) {
         type->kind = TypeKind::Integer;
     } else if (matchKeyword("boolean")) {
@@ -206,6 +207,7 @@ std::unique_ptr<TypeNode> Parser::parseValueType() {
 std::unique_ptr<TypeNode> Parser::parseFunctionType() {
     auto type = std::make_unique<TypeNode>();
     type->loc = peek().loc;
+    type->token = position();
     type->kind = TypeKind::Function;
     advance();  // "function"
     type->returnType = parseType();

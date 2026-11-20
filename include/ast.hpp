@@ -46,6 +46,7 @@ struct Param;
 
 struct TypeNode : Node {
     TypeKind kind = TypeKind::Integer;
+    std::size_t token = 0;                       // position of its keyword in the token list
     std::unique_ptr<TypeNode> elementType;       // Array: the type of the elements
     std::unique_ptr<Expr> size;                  // Array: the size, null in "array []"
     std::unique_ptr<TypeNode> returnType;        // Function: the type it returns
