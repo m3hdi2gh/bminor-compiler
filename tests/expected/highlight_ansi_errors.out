@@ -1,0 +1,39 @@
+[90;3m// One syntax error in each numbered part. Each must be reported once, and the[0m
+[90;3m// code around it must still be parsed.[0m
+
+[90;3m// 1. A missing semicolon.[0m
+[39ma[0m: [36minteger[0m [37m=[0m [38;5;208m1[0m
+[31;4mb[0m: [36minteger[0m [37m=[0m [38;5;208m2[0m;
+
+[90;3m// 2. A function body without its '='.[0m
+[33mf[0m: [34;1mfunction[0m [36mvoid[0m () [31;4m{[0m
+    [34;1mprint[0m [39ma[0m;
+}
+
+[90;3m// 3. A parameter written in C order, as on slide 14.[0m
+[33mwritechar[0m: [34;1mfunction[0m [36mvoid[0m ( [31;4mchar[0m [39mc[0m );
+
+[33mg[0m: [34;1mfunction[0m [36mvoid[0m () [37m=[0m {
+    [90;3m// 4. A while loop, which B-Minor does not have.[0m
+    [31;4mwhile[0m ([39ma[0m [37m<[0m [38;5;208m10[0m) [39ma[0m[37m++[0m;
+
+    [90;3m// 5. Extra tokens in a statement.[0m
+    [39ma[0m [37m=[0m [38;5;208m5[0m [31;4m6[0m [38;5;208m7[0m;
+
+    [90;3m// 6. Only a variable or an array element can be assigned to.[0m
+    [31;4ma[0m [37m+[0m [38;5;208m1[0m [37m=[0m [38;5;208m2[0m;
+
+    [90;3m// 7. An else without an if.[0m
+    [31;4melse[0m [34;1mprint[0m [39ma[0m;
+
+    [34;1mprint[0m [39mb[0m;
+}
+
+[90;3m// 8. A statement outside of any function.[0m
+[39ma[0m [31;4m=[0m [38;5;208m3[0m;
+
+[90;3m// 9. A missing ')', and a block that is still open at the end of the file.[0m
+[33mmain[0m: [34;1mfunction[0m [36minteger[0m () [37m=[0m {
+    [34;1mif[0m ([39ma[0m [37m>[0m [38;5;208m0[0m [31;4m{[0m
+        [34;1mreturn[0m [39ma[0m;
+    }

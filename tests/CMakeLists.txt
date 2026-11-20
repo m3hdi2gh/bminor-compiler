@@ -7,8 +7,13 @@ add_executable(parser_tests parser_tests.cpp)
 target_link_libraries(parser_tests PRIVATE bminor_core)
 add_test(NAME parser_unit_tests COMMAND parser_tests ${CMAKE_CURRENT_SOURCE_DIR})
 
+add_executable(highlighter_tests highlighter_tests.cpp)
+target_link_libraries(highlighter_tests PRIVATE bminor_core)
+add_test(NAME highlighter_unit_tests COMMAND highlighter_tests ${CMAKE_CURRENT_SOURCE_DIR})
+
 # A test that runs longer than this has most likely hit an endless loop.
-set_tests_properties(lexer_unit_tests parser_unit_tests PROPERTIES TIMEOUT 30)
+set_tests_properties(lexer_unit_tests parser_unit_tests highlighter_unit_tests
+    PROPERTIES TIMEOUT 30)
 
 # Golden tests: run bminor on one input file and compare what it prints with
 # the files in expected/: <name>.out holds the expected standard output and
@@ -46,3 +51,8 @@ add_golden_test(ast_all_kinds --ast valid/all_tokens.bminor)
 # statement, and a file with one error in each of its nine parts.
 add_golden_test(ast_page13 --ast invalid/page13.bminor)
 add_golden_test(ast_syntax_errors --ast invalid/syntax_errors.bminor)
+
+# Highlighted output, in both formats, and with the errors underlined.
+add_golden_test(highlight_ansi_factorial --highlight=ansi valid/factorial.bminor)
+add_golden_test(highlight_html_factorial --highlight=html valid/factorial.bminor)
+add_golden_test(highlight_ansi_errors --highlight=ansi invalid/syntax_errors.bminor)

@@ -1,0 +1,10 @@
+invalid/syntax_errors.bminor:6:1: error: missing ';' before 'b'
+invalid/syntax_errors.bminor:9:21: error: missing '=' before '{'
+invalid/syntax_errors.bminor:14:28: error: expected parameter name, got 'char'
+invalid/syntax_errors.bminor:18:5: error: B-Minor has no while loop; use for ( ; condition ; ) instead
+invalid/syntax_errors.bminor:21:11: error: missing ';' before '6'
+invalid/syntax_errors.bminor:24:5: error: the left side of '=' must be a variable or an array element
+invalid/syntax_errors.bminor:27:5: error: expected expression, got 'else'
+invalid/syntax_errors.bminor:33:3: error: missing ':' before '='
+invalid/syntax_errors.bminor:37:15: error: missing ')' before '{'
+invalid/syntax_errors.bminor:40:1: error: missing '}' before end of file

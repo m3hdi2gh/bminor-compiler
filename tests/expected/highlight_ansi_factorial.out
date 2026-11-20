@@ -1,0 +1,4 @@
+[33mfactorial[0m: [34;1mfunction[0m [36minteger[0m ( [39mn[0m: [36minteger[0m ) [37m=[0m {
+    [34;1mif[0m ([39mn[0m [37m<=[0m [38;5;208m1[0m) [34;1mreturn[0m [38;5;208m1[0m;
+    [34;1mreturn[0m [39mn[0m [37m*[0m [33mfactorial[0m([39mn[0m [37m-[0m [38;5;208m1[0m);
+}
