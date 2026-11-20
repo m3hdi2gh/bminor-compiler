@@ -207,10 +207,16 @@ int main(int argc, char** argv) {
     for (int i = 0; i < 2000; i++) {
         chain += "+1";
     }
+    std::string assignments = "f: function void () = { ";
+    for (int i = 0; i < 300; i++) {
+        assignments += "a = ";
+    }
     const std::vector<std::pair<std::string, std::string>> limits = {
         {"x: integer = " + std::string(300, '(') + "1" + std::string(300, ')') + ";",
          "the program is nested too deeply"},
         {chain + ";", "the expression is too long"},
+        // Inside a block, so that a '}' is the last token of the file.
+        {assignments + "1; }", "the program is nested too deeply"},
     };
     for (const auto& [source, message] : limits) {
         DiagnosticList diagnostics;

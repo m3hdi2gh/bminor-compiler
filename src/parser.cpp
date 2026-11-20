@@ -733,7 +733,7 @@ void Parser::error(const std::string& message) {
     const bool repeated = !reported.empty() && reported.back().message == message &&
                           reported.back().loc.line == peek().loc.line &&
                           reported.back().loc.column == peek().loc.column;
-    if (!panicking_ && !afterLexicalError_[current_] && !repeated) {
+    if (!panicking_ && !gaveUp_ && !afterLexicalError_[current_] && !repeated) {
         diagnostics_.error(peek().loc, message);
     }
     panicking_ = true;
@@ -743,7 +743,7 @@ void Parser::error(const std::string& message) {
 // assignment target. In panic mode it is a likely consequence of the first
 // error, so it is not reported.
 void Parser::errorAt(const SourceLocation& loc, const std::string& message) {
-    if (!panicking_) {
+    if (!panicking_ && !gaveUp_) {
         diagnostics_.error(loc, message);
     }
 }
@@ -777,8 +777,12 @@ bool Parser::chainTooLong(int& operators) {
 }
 
 // After a limit is exceeded, the rest of the file is not parsed: every parse
-// function then meets the end of the file and returns at once.
-void Parser::giveUp() { current_ = significant_.size() - 1; }
+// function then meets the end of the file and returns at once, and no more
+// errors are reported, since they would only be about the skipped part.
+void Parser::giveUp() {
+    current_ = significant_.size() - 1;
+    gaveUp_ = true;
+}
 
 // Recovery inside a block: skips tokens until just after a ';' or a '}', or
 // until a token that can begin a statement: '}', if, for, return, print, or
