@@ -115,7 +115,9 @@ ends; breaking one is an error (section 6):
 
 The category names follow the token stream example in the project statement.
 `bminor --tokens` prints each token in the same form, such as `KW(return)` or
-`OP(<=)`, followed by its location.
+`OP(<=)`, followed by its location. A line break inside a block comment is printed
+as `\n`, so that every token takes one line, and a character that cannot be printed
+is shown by its bytes, as in `INVALID(0x07)`.
 
 ### 3.3 Reserved words
 
