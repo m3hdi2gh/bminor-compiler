@@ -221,10 +221,82 @@ std::unique_ptr<Stmt> Parser::parseStatement() {
         stmt->decl = parseDeclaration();
         return stmt;
     }
+    if (checkKeyword("if")) {
+        return parseIf();
+    }
+    if (checkKeyword("for")) {
+        return parseFor();
+    }
+    if (checkKeyword("return")) {
+        return parseReturn();
+    }
+    if (checkKeyword("print")) {
+        return parsePrint();
+    }
     if (check(TokenType::LBrace)) {
         return parseBlock();
     }
     return parseExprStmt();
+}
+
+// if_stmt ⇐ "if" "(" expression ")" statement [ "else" statement ]
+// An else is taken as soon as it is seen, so it belongs to the nearest if
+// that has none yet (the dangling else, docs/grammar.md, section 7).
+std::unique_ptr<Stmt> Parser::parseIf() {
+    auto stmt = std::make_unique<IfStmt>();
+    stmt->loc = advance().loc;  // "if"
+    expect(TokenType::LParen, "(");
+    stmt->condition = parseExpression();
+    expect(TokenType::RParen, ")");
+    stmt->thenBranch = parseStatement();
+    if (matchKeyword("else")) {
+        stmt->elseBranch = parseStatement();
+    }
+    return stmt;
+}
+
+// for_stmt ⇐ "for" "(" [ expression ] ";" [ expression ] ";" [ expression ] ")"
+//              statement
+std::unique_ptr<Stmt> Parser::parseFor() {
+    auto stmt = std::make_unique<ForStmt>();
+    stmt->loc = advance().loc;  // "for"
+    expect(TokenType::LParen, "(");
+    if (!check(TokenType::Semicolon)) {
+        stmt->init = parseExpression();
+    }
+    expect(TokenType::Semicolon, ";");
+    if (!check(TokenType::Semicolon)) {
+        stmt->condition = parseExpression();
+    }
+    expect(TokenType::Semicolon, ";");
+    if (!check(TokenType::RParen)) {
+        stmt->step = parseExpression();
+    }
+    expect(TokenType::RParen, ")");
+    stmt->body = parseStatement();
+    return stmt;
+}
+
+// return_stmt ⇐ "return" [ expression ] ";"
+std::unique_ptr<Stmt> Parser::parseReturn() {
+    auto stmt = std::make_unique<ReturnStmt>();
+    stmt->loc = advance().loc;  // "return"
+    if (!check(TokenType::Semicolon)) {
+        stmt->value = parseExpression();
+    }
+    expect(TokenType::Semicolon, ";");
+    return stmt;
+}
+
+// print_stmt ⇐ "print" [ expr_list ] ";"
+std::unique_ptr<Stmt> Parser::parsePrint() {
+    auto stmt = std::make_unique<PrintStmt>();
+    stmt->loc = advance().loc;  // "print"
+    if (!check(TokenType::Semicolon)) {
+        stmt->values = parseExprList();
+    }
+    expect(TokenType::Semicolon, ";");
+    return stmt;
 }
 
 // expr_stmt ⇐ expression ";"

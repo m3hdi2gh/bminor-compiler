@@ -40,6 +40,10 @@ private:
     // Statements
     std::unique_ptr<BlockStmt> parseBlock();
     std::unique_ptr<Stmt> parseStatement();
+    std::unique_ptr<Stmt> parseIf();
+    std::unique_ptr<Stmt> parseFor();
+    std::unique_ptr<Stmt> parseReturn();
+    std::unique_ptr<Stmt> parsePrint();
     std::unique_ptr<Stmt> parseExprStmt();
     std::vector<std::unique_ptr<Expr>> parseExprList();
 
