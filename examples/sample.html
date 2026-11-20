@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>examples/sample.bminor</title>
+<style>
+body { background: #1e1e1e; color: #d4d4d4; margin: 2em; }
+pre { font-family: Consolas, 'Courier New', monospace; font-size: 15px;
+      line-height: 1.5; }
+.kw { color: #569cd6; font-weight: bold; }
+.type { color: #4ec9b0; }
+.var { color: #d4d4d4; }
+.fn { color: #e5c07b; }
+.num, .bool { color: #ff9e3b; }
+.lit { color: #98c379; }
+.op { color: #c8c8c8; }
+.com { color: #7f7f7f; font-style: italic; }
+.err { text-decoration: underline wavy red; }
+</style>
+</head>
+<body>
+<pre>
+<span class="com">// A small B-Minor program that prints a few factorials.</span>
+
+<span class="com">/* How many values to print. */</span>
+<span class="var">count</span>: <span class="type">integer</span> <span class="op">=</span> <span class="num">5</span>;
+<span class="var">title</span>: <span class="type">string</span> <span class="op">=</span> <span class="lit">"Factorials:\n"</span>;
+<span class="var">star</span>: <span class="type">char</span> <span class="op">=</span> <span class="lit">'*'</span>;
+<span class="var">done</span>: <span class="type">boolean</span> <span class="op">=</span> <span class="bool">false</span>;
+
+<span class="fn">factorial</span>: <span class="kw">function</span> <span class="type">integer</span> ( <span class="var">n</span>: <span class="type">integer</span> ) <span class="op">=</span> {
+    <span class="kw">if</span> (<span class="var">n</span> <span class="op">&lt;=</span> <span class="num">1</span>) <span class="kw">return</span> <span class="num">1</span>;
+    <span class="kw">return</span> <span class="var">n</span> <span class="op">*</span> <span class="fn">factorial</span>(<span class="var">n</span> <span class="op">-</span> <span class="num">1</span>);
+}
+
+<span class="fn">printall</span>: <span class="kw">function</span> <span class="type">void</span> ( <span class="var">values</span>: <span class="kw">array</span> [] <span class="type">integer</span>, <span class="var">size</span>: <span class="type">integer</span> ) <span class="op">=</span> {
+    <span class="var">i</span>: <span class="type">integer</span>;
+    <span class="kw">for</span> (<span class="var">i</span> <span class="op">=</span> <span class="num">0</span>; <span class="var">i</span> <span class="op">&lt;</span> <span class="var">size</span>; <span class="var">i</span><span class="op">++</span>) {
+        <span class="kw">print</span> <span class="var">star</span>, <span class="lit">" "</span>, <span class="var">values</span>[<span class="var">i</span>], <span class="lit">"\n"</span>;
+    }
+}
+
+<span class="fn">main</span>: <span class="kw">function</span> <span class="type">integer</span> () <span class="op">=</span> {
+    <span class="var">results</span>: <span class="kw">array</span> [<span class="num">5</span>] <span class="type">integer</span> <span class="op">=</span> {<span class="num">0</span>, <span class="num">0</span>, <span class="num">0</span>, <span class="num">0</span>, <span class="num">0</span>};
+    <span class="var">i</span>: <span class="type">integer</span>;
+    <span class="kw">print</span> <span class="var">title</span>;
+    <span class="kw">for</span> (<span class="var">i</span> <span class="op">=</span> <span class="num">0</span>; <span class="var">i</span> <span class="op">&lt;</span> <span class="var">count</span>; <span class="var">i</span><span class="op">++</span>) {
+        <span class="var">results</span>[<span class="var">i</span>] <span class="op">=</span> <span class="fn">factorial</span>(<span class="var">i</span> <span class="op">+</span> <span class="num">1</span>);
+    }
+    <span class="fn">printall</span>(<span class="var">results</span>, <span class="var">count</span>);
+    <span class="var">done</span> <span class="op">=</span> <span class="bool">true</span>;
+    <span class="kw">return</span> <span class="num">0</span>;
+}
+</pre>
+</body>
+</html>

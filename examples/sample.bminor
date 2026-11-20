@@ -1,0 +1,31 @@
+// A small B-Minor program that prints a few factorials.
+
+/* How many values to print. */
+count: integer = 5;
+title: string = "Factorials:\n";
+star: char = '*';
+done: boolean = false;
+
+factorial: function integer ( n: integer ) = {
+    if (n <= 1) return 1;
+    return n * factorial(n - 1);
+}
+
+printall: function void ( values: array [] integer, size: integer ) = {
+    i: integer;
+    for (i = 0; i < size; i++) {
+        print star, " ", values[i], "\n";
+    }
+}
+
+main: function integer () = {
+    results: array [5] integer = {0, 0, 0, 0, 0};
+    i: integer;
+    print title;
+    for (i = 0; i < count; i++) {
+        results[i] = factorial(i + 1);
+    }
+    printall(results, count);
+    done = true;
+    return 0;
+}
