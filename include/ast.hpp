@@ -234,3 +234,47 @@ public:
     virtual void visit(FuncDecl& node) = 0;
     virtual void visit(Program& node) = 0;
 };
+
+// A Visitor that goes through the whole tree. Each of its visit functions
+// only visits the children of the node, in source order. A pass that cares
+// about a few kinds of nodes derives from TreeWalker, overrides just those,
+// and calls the TreeWalker version to keep walking into the children.
+class TreeWalker : public Visitor {
+public:
+    void visit(TypeNode& node) override;
+    void visit(IntLiteral& node) override;
+    void visit(BoolLiteral& node) override;
+    void visit(CharLiteral& node) override;
+    void visit(StringLiteral& node) override;
+    void visit(Identifier& node) override;
+    void visit(UnaryExpr& node) override;
+    void visit(PostfixExpr& node) override;
+    void visit(BinaryExpr& node) override;
+    void visit(AssignExpr& node) override;
+    void visit(CallExpr& node) override;
+    void visit(IndexExpr& node) override;
+    void visit(ArrayInit& node) override;
+    void visit(ErrorExpr& node) override;
+    void visit(BlockStmt& node) override;
+    void visit(IfStmt& node) override;
+    void visit(ForStmt& node) override;
+    void visit(ReturnStmt& node) override;
+    void visit(PrintStmt& node) override;
+    void visit(ExprStmt& node) override;
+    void visit(DeclStmt& node) override;
+    void visit(VarDecl& node) override;
+    void visit(Param& node) override;
+    void visit(FuncDecl& node) override;
+    void visit(Program& node) override;
+
+protected:
+    // Visits a child; an absent optional child is skipped.
+    void walk(Node* node);
+
+    template <typename T>
+    void walkAll(const std::vector<std::unique_ptr<T>>& nodes) {
+        for (const auto& node : nodes) {
+            walk(node.get());
+        }
+    }
+};
