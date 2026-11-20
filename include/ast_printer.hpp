@@ -37,6 +37,7 @@ public:
     void visit(CallExpr& node) override;
     void visit(IndexExpr& node) override;
     void visit(ArrayInit& node) override;
+    void visit(ErrorExpr& node) override;
     void visit(BlockStmt& node) override;
     void visit(IfStmt& node) override;
     void visit(ForStmt& node) override;

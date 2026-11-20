@@ -4,8 +4,25 @@
 
 namespace {
 
-// Thrown by Parser::error() to stop at the first syntax error.
-struct ParseError {};
+// Limits, like the ones every C compiler has. Deeper nesting, or a longer
+// chain of operators such as 1+1+...+1, is reported as an error, so that
+// hostile input cannot build a tree so deep that the recursive functions
+// working on it overflow the call stack. Real programs stay far below both.
+const int kMaxDepth = 200;
+const int kMaxChain = 1000;
+
+// Raises the parser's depth counter while a parse function runs, and lowers
+// it again when the function returns.
+class DepthGuard {
+public:
+    explicit DepthGuard(int& depth) : depth_(depth) { depth_++; }
+    ~DepthGuard() { depth_--; }
+    DepthGuard(const DepthGuard&) = delete;
+    DepthGuard& operator=(const DepthGuard&) = delete;
+
+private:
+    int& depth_;
+};
 
 // How a token is named in an error message.
 std::string describe(const Token& token) {
@@ -30,9 +47,15 @@ std::unique_ptr<Expr> makeBinary(const std::string& op, std::unique_ptr<Expr> le
 
 Parser::Parser(const std::vector<Token>& tokens, DiagnosticList& diagnostics)
     : tokens_(tokens), diagnostics_(diagnostics) {
+    // A token is marked when it, or a token just before it, has a lexical
+    // error (a skipped INVALID token included).
+    bool lexicalError = false;
     for (std::size_t i = 0; i < tokens.size(); i++) {
+        lexicalError = lexicalError || tokens[i].malformed;
         if (tokens[i].type != TokenType::Comment && tokens[i].type != TokenType::Invalid) {
             significant_.push_back(i);
+            afterLexicalError_.push_back(lexicalError);
+            lexicalError = tokens[i].malformed;
         }
     }
 }
@@ -43,20 +66,24 @@ Parser::Parser(const std::vector<Token>& tokens, DiagnosticList& diagnostics)
 std::unique_ptr<Program> Parser::parseProgram() {
     auto program = std::make_unique<Program>();
     program->loc = peek().loc;
-    try {
-        while (!atEnd()) {
-            program->declarations.push_back(parseDeclaration());
+    while (!atEnd()) {
+        std::unique_ptr<Decl> decl = parseDeclaration();
+        if (decl) {
+            program->declarations.push_back(std::move(decl));
         }
-    } catch (const ParseError&) {
-        // For now the first syntax error ends parsing.
+        if (panicking_) {
+            skipToDeclaration();
+        }
     }
     return program;
 }
 
 // declaration ⇐ IDENT ":" decl_rest
+// Returns null if there is no declaration here at all.
 std::unique_ptr<Decl> Parser::parseDeclaration() {
     if (!check(TokenType::Identifier)) {
         error("expected declaration, got " + describe(peek()));
+        return nullptr;
     }
     const std::size_t nameToken = position();
     const Token& name = advance();
@@ -95,14 +122,23 @@ std::unique_ptr<BlockStmt> Parser::parseFunctionRest() {
     if (match(TokenType::Semicolon)) {
         return nullptr;
     }
-    if (!match(TokenType::Assign)) {
-        error("expected ';' or '=' after the function type, got " + describe(peek()));
+    if (match(TokenType::Assign)) {
+        return parseBlock();
     }
-    return parseBlock();
+    if (check(TokenType::LBrace)) {
+        error("missing '=' before '{'");  // the body is still read
+        return parseBlock();
+    }
+    error("missing ';' before " + describe(peek()));  // a prototype without its ';'
+    return nullptr;
 }
 
 // initializer ⇐ expression | array_init
 std::unique_ptr<Expr> Parser::parseInitializer() {
+    const DepthGuard guard(depth_);
+    if (tooDeep()) {
+        return errorExpr();
+    }
     if (check(TokenType::LBrace)) {
         return parseArrayInit();
     }
@@ -123,6 +159,13 @@ std::unique_ptr<Expr> Parser::parseArrayInit() {
 
 // type ⇐ value_type | function_type
 std::unique_ptr<TypeNode> Parser::parseType() {
+    const DepthGuard guard(depth_);
+    if (tooDeep()) {
+        auto type = std::make_unique<TypeNode>();
+        type->loc = peek().loc;
+        type->kind = TypeKind::Error;
+        return type;
+    }
     if (checkKeyword("function")) {
         return parseFunctionType();
     }
@@ -154,6 +197,7 @@ std::unique_ptr<TypeNode> Parser::parseValueType() {
         type->elementType = parseType();
     } else {
         error("expected type, got " + describe(peek()));
+        type->kind = TypeKind::Error;
     }
     return type;
 }
@@ -177,15 +221,20 @@ std::unique_ptr<TypeNode> Parser::parseFunctionType() {
 std::vector<std::unique_ptr<Param>> Parser::parseParams() {
     std::vector<std::unique_ptr<Param>> params;
     do {
-        params.push_back(parseParam());
+        std::unique_ptr<Param> param = parseParam();
+        if (param) {
+            params.push_back(std::move(param));
+        }
     } while (match(TokenType::Comma));
     return params;
 }
 
 // param ⇐ IDENT ":" type
+// Returns null if there is no parameter name here.
 std::unique_ptr<Param> Parser::parseParam() {
     if (!check(TokenType::Identifier)) {
         error("expected parameter name, got " + describe(peek()));
+        return nullptr;
     }
     auto param = std::make_unique<Param>();
     param->loc = peek().loc;
@@ -202,9 +251,22 @@ std::unique_ptr<Param> Parser::parseParam() {
 std::unique_ptr<BlockStmt> Parser::parseBlock() {
     auto block = std::make_unique<BlockStmt>();
     block->loc = peek().loc;
-    expect(TokenType::LBrace, "{");
+    if (!expect(TokenType::LBrace, "{")) {
+        return block;  // there is no block here at all
+    }
     while (!check(TokenType::RBrace) && !atEnd()) {
-        block->statements.push_back(parseStatement());
+        const std::size_t start = current_;
+        std::unique_ptr<Stmt> stmt = parseStatement();
+        if (current_ == start) {
+            // Nothing could be read: skip the token that is in the way, so
+            // that the loop always moves on.
+            advance();
+        } else {
+            block->statements.push_back(std::move(stmt));
+        }
+        if (panicking_) {
+            skipToStatement();
+        }
     }
     expect(TokenType::RBrace, "}");
     return block;
@@ -215,7 +277,14 @@ std::unique_ptr<BlockStmt> Parser::parseBlock() {
 // An identifier followed by ':' begins a declaration. This is the only
 // place where the parser looks two tokens ahead (docs/grammar.md, section 7).
 std::unique_ptr<Stmt> Parser::parseStatement() {
-    if (check(TokenType::Identifier) && peekNext().type == TokenType::Colon) {
+    const DepthGuard guard(depth_);
+    if (tooDeep()) {
+        auto stmt = std::make_unique<ExprStmt>();
+        stmt->loc = peek().loc;
+        stmt->expr = errorExpr();
+        return stmt;
+    }
+    if (startsDeclaration()) {
         auto stmt = std::make_unique<DeclStmt>();
         stmt->loc = peek().loc;
         stmt->decl = parseDeclaration();
@@ -226,6 +295,9 @@ std::unique_ptr<Stmt> Parser::parseStatement() {
     }
     if (checkKeyword("for")) {
         return parseFor();
+    }
+    if (checkKeyword("while")) {
+        return parseWhile();
     }
     if (checkKeyword("return")) {
         return parseReturn();
@@ -277,6 +349,20 @@ std::unique_ptr<Stmt> Parser::parseFor() {
     return stmt;
 }
 
+// Not a rule of the grammar: B-Minor has no while loop (slide 18), but a
+// program may still contain one. It is reported once and then read like
+// for ( ; condition ; ), so that the code after it is parsed normally.
+std::unique_ptr<Stmt> Parser::parseWhile() {
+    auto stmt = std::make_unique<ForStmt>();
+    stmt->loc = advance().loc;  // "while"
+    errorAt(stmt->loc, "B-Minor has no while loop; use for ( ; condition ; ) instead");
+    expect(TokenType::LParen, "(");
+    stmt->condition = parseExpression();
+    expect(TokenType::RParen, ")");
+    stmt->body = parseStatement();
+    return stmt;
+}
+
 // return_stmt ⇐ "return" [ expression ] ";"
 std::unique_ptr<Stmt> Parser::parseReturn() {
     auto stmt = std::make_unique<ReturnStmt>();
@@ -323,6 +409,10 @@ std::vector<std::unique_ptr<Expr>> Parser::parseExprList() {
 // Calling parseExpression() again for the right side makes '=' right-
 // associative: a = b = c is a = (b = c).
 std::unique_ptr<Expr> Parser::parseExpression() {
+    const DepthGuard guard(depth_);
+    if (tooDeep()) {
+        return errorExpr();
+    }
     std::unique_ptr<Expr> left = parseLogicalOr();
     if (!check(TokenType::Assign)) {
         return left;
@@ -345,7 +435,11 @@ std::unique_ptr<Expr> Parser::parseExpression() {
 // The loop builds the tree from the left, so the operator is left-associative.
 std::unique_ptr<Expr> Parser::parseLogicalOr() {
     std::unique_ptr<Expr> left = parseLogicalAnd();
+    int operators = 0;
     while (checkOperator("||")) {
+        if (chainTooLong(operators)) {
+            break;
+        }
         const std::string op = advance().lexeme;
         std::unique_ptr<Expr> right = parseLogicalAnd();
         left = makeBinary(op, std::move(left), std::move(right));
@@ -356,7 +450,11 @@ std::unique_ptr<Expr> Parser::parseLogicalOr() {
 // logical_and ⇐ equality { "&&" equality }
 std::unique_ptr<Expr> Parser::parseLogicalAnd() {
     std::unique_ptr<Expr> left = parseEquality();
+    int operators = 0;
     while (checkOperator("&&")) {
+        if (chainTooLong(operators)) {
+            break;
+        }
         const std::string op = advance().lexeme;
         std::unique_ptr<Expr> right = parseEquality();
         left = makeBinary(op, std::move(left), std::move(right));
@@ -367,7 +465,11 @@ std::unique_ptr<Expr> Parser::parseLogicalAnd() {
 // equality ⇐ relational { "==" relational | "!=" relational }
 std::unique_ptr<Expr> Parser::parseEquality() {
     std::unique_ptr<Expr> left = parseRelational();
+    int operators = 0;
     while (checkOperator("==") || checkOperator("!=")) {
+        if (chainTooLong(operators)) {
+            break;
+        }
         const std::string op = advance().lexeme;
         std::unique_ptr<Expr> right = parseRelational();
         left = makeBinary(op, std::move(left), std::move(right));
@@ -378,8 +480,12 @@ std::unique_ptr<Expr> Parser::parseEquality() {
 // relational ⇐ additive { "<" additive | "<=" additive | ">" additive | ">=" additive }
 std::unique_ptr<Expr> Parser::parseRelational() {
     std::unique_ptr<Expr> left = parseAdditive();
+    int operators = 0;
     while (checkOperator("<") || checkOperator("<=") || checkOperator(">") ||
            checkOperator(">=")) {
+        if (chainTooLong(operators)) {
+            break;
+        }
         const std::string op = advance().lexeme;
         std::unique_ptr<Expr> right = parseAdditive();
         left = makeBinary(op, std::move(left), std::move(right));
@@ -390,7 +496,11 @@ std::unique_ptr<Expr> Parser::parseRelational() {
 // additive ⇐ multiplicative { "+" multiplicative | "-" multiplicative }
 std::unique_ptr<Expr> Parser::parseAdditive() {
     std::unique_ptr<Expr> left = parseMultiplicative();
+    int operators = 0;
     while (checkOperator("+") || checkOperator("-")) {
+        if (chainTooLong(operators)) {
+            break;
+        }
         const std::string op = advance().lexeme;
         std::unique_ptr<Expr> right = parseMultiplicative();
         left = makeBinary(op, std::move(left), std::move(right));
@@ -401,7 +511,11 @@ std::unique_ptr<Expr> Parser::parseAdditive() {
 // multiplicative ⇐ exponent { "*" exponent | "/" exponent | "%" exponent }
 std::unique_ptr<Expr> Parser::parseMultiplicative() {
     std::unique_ptr<Expr> left = parseExponent();
+    int operators = 0;
     while (checkOperator("*") || checkOperator("/") || checkOperator("%")) {
+        if (chainTooLong(operators)) {
+            break;
+        }
         const std::string op = advance().lexeme;
         std::unique_ptr<Expr> right = parseExponent();
         left = makeBinary(op, std::move(left), std::move(right));
@@ -417,14 +531,19 @@ std::unique_ptr<Expr> Parser::parseExponent() {
     if (!checkOperator("^")) {
         return left;
     }
+    const DepthGuard guard(depth_);
     const std::string op = advance().lexeme;
-    std::unique_ptr<Expr> right = parseExponent();
+    std::unique_ptr<Expr> right = tooDeep() ? errorExpr() : parseExponent();
     return makeBinary(op, std::move(left), std::move(right));
 }
 
 // unary ⇐ "-" unary | "!" unary | postfix
 std::unique_ptr<Expr> Parser::parseUnary() {
     if (checkOperator("-") || checkOperator("!")) {
+        const DepthGuard guard(depth_);
+        if (tooDeep()) {
+            return errorExpr();
+        }
         auto node = std::make_unique<UnaryExpr>();
         node->loc = peek().loc;
         node->op = advance().lexeme;
@@ -438,7 +557,12 @@ std::unique_ptr<Expr> Parser::parseUnary() {
 // Every pass of the loop wraps the expression built so far in a new node.
 std::unique_ptr<Expr> Parser::parsePostfix() {
     std::unique_ptr<Expr> expr = parsePrimary();
-    while (true) {
+    int operators = 0;
+    while (check(TokenType::LBracket) || check(TokenType::LParen) || checkOperator("++") ||
+           checkOperator("--")) {
+        if (chainTooLong(operators)) {
+            break;
+        }
         if (match(TokenType::LBracket)) {
             auto node = std::make_unique<IndexExpr>();
             node->loc = expr->loc;
@@ -461,16 +585,15 @@ std::unique_ptr<Expr> Parser::parsePostfix() {
             }
             expect(TokenType::RParen, ")");
             expr = std::move(call);
-        } else if (checkOperator("++") || checkOperator("--")) {
-            auto node = std::make_unique<PostfixExpr>();
+        } else {
+            auto node = std::make_unique<PostfixExpr>();  // ++ or --
             node->loc = expr->loc;
             node->op = advance().lexeme;
             node->operand = std::move(expr);
             expr = std::move(node);
-        } else {
-            return expr;
         }
     }
+    return expr;
 }
 
 // primary ⇐ IDENT | INT | BOOL | CHAR | STRING | "(" expression ")"
@@ -522,6 +645,7 @@ std::unique_ptr<Expr> Parser::parsePrimary() {
         }
         default:
             error("expected expression, got " + describe(token));
+            return errorExpr();
     }
 }
 
@@ -534,9 +658,19 @@ const Token& Parser::peekNext() const {
     return tokens_[significant_[next]];
 }
 
+// The last token read, or the first token if nothing has been read yet.
+const Token& Parser::previous() const {
+    return tokens_[significant_[current_ > 0 ? current_ - 1 : 0]];
+}
+
 std::size_t Parser::position() const { return significant_[current_]; }
 
 bool Parser::atEnd() const { return peek().type == TokenType::EndOfFile; }
+
+// An identifier followed by ':' begins a declaration.
+bool Parser::startsDeclaration() const {
+    return check(TokenType::Identifier) && peekNext().type == TokenType::Colon;
+}
 
 // Reads the next token and returns it. At the end it stays on EOF.
 const Token& Parser::advance() {
@@ -573,24 +707,100 @@ bool Parser::matchKeyword(const char* word) {
     return true;
 }
 
-// Reads the token that must come next, or reports that it is missing.
+// Reads the token that must come next. If it is missing, reports that and
+// goes on as if it had been there, without reading anything.
 bool Parser::expect(TokenType type, const char* text) {
     if (match(type)) {
         return true;
     }
     error(std::string("missing '") + text + "' before " + describe(peek()));
+    return false;
 }
 
-// ---- Errors
+// ---- Errors and recovery
 
-// Reports a syntax error at the next token and stops parsing.
+// Reports a syntax error at the next token and enters panic mode. Until the
+// parser has recovered, further errors are not reported, because they are
+// most often caused by the first one. For the same reason an error right
+// next to a token that the lexer has already reported is not reported again:
+// an unterminated string, for example, has swallowed the ';' after it.
 void Parser::error(const std::string& message) {
-    diagnostics_.error(peek().loc, message);
-    throw ParseError{};
+    if (!panicking_ && !afterLexicalError_[current_]) {
+        diagnostics_.error(peek().loc, message);
+    }
+    panicking_ = true;
 }
 
 // Reports an error that does not disturb parsing, such as a wrong
-// assignment target.
+// assignment target. In panic mode it is a likely consequence of the first
+// error, so it is not reported.
 void Parser::errorAt(const SourceLocation& loc, const std::string& message) {
-    diagnostics_.error(loc, message);
+    if (!panicking_) {
+        diagnostics_.error(loc, message);
+    }
+}
+
+// Stands for an expression that is missing at the next token.
+std::unique_ptr<Expr> Parser::errorExpr() {
+    auto node = std::make_unique<ErrorExpr>();
+    node->loc = peek().loc;
+    return node;
+}
+
+// True when the parse functions are nested deeper than kMaxDepth.
+bool Parser::tooDeep() {
+    if (depth_ <= kMaxDepth) {
+        return false;
+    }
+    error("the program is nested too deeply");
+    giveUp();
+    return true;
+}
+
+// Counts the operators of one chain, such as 1+2+3, and is true when the
+// chain gets longer than kMaxChain.
+bool Parser::chainTooLong(int& operators) {
+    if (++operators <= kMaxChain) {
+        return false;
+    }
+    error("the expression is too long");
+    giveUp();
+    return true;
+}
+
+// After a limit is exceeded, the rest of the file is not parsed: every parse
+// function then meets the end of the file and returns at once.
+void Parser::giveUp() { current_ = significant_.size() - 1; }
+
+// Recovery inside a block: skips tokens until just after a ';' or a '}', or
+// until a token that can begin a statement: '}', if, for, return, print, or
+// the start of a declaration. Then parsing goes on normally.
+void Parser::skipToStatement() {
+    while (true) {
+        const TokenType last = previous().type;
+        if (last == TokenType::Semicolon || last == TokenType::RBrace) {
+            break;
+        }
+        if (atEnd()) {
+            // The file ends in the middle of the broken statement. There is
+            // nothing left to recover, so the parser stays in panic mode and
+            // does not report the missing '}'s as well.
+            return;
+        }
+        if (check(TokenType::RBrace) || checkKeyword("if") || checkKeyword("for") ||
+            checkKeyword("return") || checkKeyword("print") || startsDeclaration()) {
+            break;
+        }
+        advance();
+    }
+    panicking_ = false;
+}
+
+// Recovery at the top level, where only declarations can come: skips tokens
+// until the start of the next declaration or the end of the file.
+void Parser::skipToDeclaration() {
+    while (!atEnd() && !startsDeclaration()) {
+        advance();
+    }
+    panicking_ = false;
 }

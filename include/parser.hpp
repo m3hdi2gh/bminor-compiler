@@ -16,6 +16,16 @@
 // has already reported them. Token positions stored in the tree, such as
 // Identifier::token, are positions in the full token list, so that the
 // highlighter can find those tokens again.
+//
+// A syntax error does not stop the parser (panic-mode recovery):
+// - The first error is reported and the parser enters panic mode. Errors
+//   found in panic mode are not reported, because they are most often caused
+//   by the first one.
+// - A missing token is treated as if it were there, and a missing expression
+//   becomes an ErrorExpr, so every parse function returns a complete node.
+// - After each statement, and after each top-level declaration, a parser in
+//   panic mode skips tokens to a point where parsing can safely go on (a
+//   synchronization point), and leaves panic mode.
 class Parser {
 public:
     // The token list must end with an EndOfFile token, as Lexer::tokenize()
@@ -42,6 +52,7 @@ private:
     std::unique_ptr<Stmt> parseStatement();
     std::unique_ptr<Stmt> parseIf();
     std::unique_ptr<Stmt> parseFor();
+    std::unique_ptr<Stmt> parseWhile();
     std::unique_ptr<Stmt> parseReturn();
     std::unique_ptr<Stmt> parsePrint();
     std::unique_ptr<Stmt> parseExprStmt();
@@ -63,8 +74,10 @@ private:
     // Reading tokens
     const Token& peek() const;      // the next token
     const Token& peekNext() const;  // the token after it
+    const Token& previous() const;  // the last token read
     std::size_t position() const;   // position of the next token in the full list
     bool atEnd() const;
+    bool startsDeclaration() const;
     const Token& advance();
     bool check(TokenType type) const;
     bool checkKeyword(const char* word) const;
@@ -73,12 +86,21 @@ private:
     bool matchKeyword(const char* word);
     bool expect(TokenType type, const char* text);
 
-    // Errors
-    [[noreturn]] void error(const std::string& message);
+    // Errors and recovery
+    void error(const std::string& message);
     void errorAt(const SourceLocation& loc, const std::string& message);
+    std::unique_ptr<Expr> errorExpr();
+    bool tooDeep();
+    bool chainTooLong(int& operators);
+    void giveUp();
+    void skipToStatement();
+    void skipToDeclaration();
 
     const std::vector<Token>& tokens_;
     DiagnosticList& diagnostics_;
     std::vector<std::size_t> significant_;  // positions of the tokens the parser reads
+    std::vector<bool> afterLexicalError_;   // for each of them: next to a lexical error
     std::size_t current_ = 0;               // index into significant_ of the next token
+    bool panicking_ = false;                // true from an error until recovery
+    int depth_ = 0;                         // how deeply the parse functions are nested
 };

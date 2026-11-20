@@ -16,6 +16,7 @@ void AssignExpr::accept(Visitor& visitor) { visitor.visit(*this); }
 void CallExpr::accept(Visitor& visitor) { visitor.visit(*this); }
 void IndexExpr::accept(Visitor& visitor) { visitor.visit(*this); }
 void ArrayInit::accept(Visitor& visitor) { visitor.visit(*this); }
+void ErrorExpr::accept(Visitor& visitor) { visitor.visit(*this); }
 void BlockStmt::accept(Visitor& visitor) { visitor.visit(*this); }
 void IfStmt::accept(Visitor& visitor) { visitor.visit(*this); }
 void ForStmt::accept(Visitor& visitor) { visitor.visit(*this); }

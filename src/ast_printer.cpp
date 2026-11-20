@@ -31,6 +31,7 @@ const char* kindName(TypeKind kind) {
         case TypeKind::Void: return "void";
         case TypeKind::Array: return "array";
         case TypeKind::Function: return "function";
+        case TypeKind::Error: return "error";
     }
     return "?";
 }
@@ -137,6 +138,8 @@ void AstPrinter::visit(ArrayInit& node) {
     line(node, "ArrayInit", "");
     children("elements", node.elements);
 }
+
+void AstPrinter::visit(ErrorExpr& node) { line(node, "ErrorExpr", ""); }
 
 void AstPrinter::visit(BlockStmt& node) {
     line(node, "BlockStmt", "");

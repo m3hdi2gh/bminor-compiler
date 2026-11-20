@@ -13,7 +13,9 @@
 //
 // A node owns its children through std::unique_ptr, so deleting the Program
 // deletes the whole tree. Optional parts, such as the else branch of an if,
-// are null when they are absent.
+// are null when they are absent. Required parts are never null: when the
+// parser cannot read one, it puts an ErrorExpr, or a TypeNode of kind Error,
+// in its place.
 
 struct Type;  // the semantic type, defined in Phase 2
 class Visitor;
@@ -38,7 +40,7 @@ struct Decl : Node {
 
 // ---- Types, as written in the source
 
-enum class TypeKind { Integer, Boolean, Char, String, Void, Array, Function };
+enum class TypeKind { Integer, Boolean, Char, String, Void, Array, Function, Error };
 
 struct Param;
 
@@ -124,6 +126,11 @@ struct IndexExpr : Expr {
 // {1, 2, 3}, the initializer of an array
 struct ArrayInit : Expr {
     std::vector<std::unique_ptr<Expr>> elements;
+    void accept(Visitor& visitor) override;
+};
+
+// Stands for an expression that could not be parsed.
+struct ErrorExpr : Expr {
     void accept(Visitor& visitor) override;
 };
 
@@ -214,6 +221,7 @@ public:
     virtual void visit(CallExpr& node) = 0;
     virtual void visit(IndexExpr& node) = 0;
     virtual void visit(ArrayInit& node) = 0;
+    virtual void visit(ErrorExpr& node) = 0;
     virtual void visit(BlockStmt& node) = 0;
     virtual void visit(IfStmt& node) = 0;
     virtual void visit(ForStmt& node) = 0;
