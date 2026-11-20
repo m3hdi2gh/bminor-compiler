@@ -15,6 +15,7 @@
 #include "ast_printer.hpp"
 #include "diagnostics.hpp"
 #include "highlighter.hpp"
+#include "html_writer.hpp"
 #include "lexer.hpp"
 #include "parser.hpp"
 #include "token.hpp"
@@ -40,7 +41,7 @@ enum class Mode {
 struct Options {
     Mode mode = Mode::None;
     std::string inputPath;
-    std::string outputPath;  // only used with --highlight=html
+    std::string outputPath;  // only used with --highlight
 };
 
 void printUsage(std::ostream& out) {
@@ -53,7 +54,7 @@ void printUsage(std::ostream& out) {
         << "  --highlight=html   write <file> as highlighted HTML\n"
         << "\n"
         << "Options:\n"
-        << "  -o <output>        output file for --highlight=html\n"
+        << "  -o <output>        write the highlighted output to a file\n"
         << "  --help             show this message\n";
 }
 
@@ -178,18 +179,34 @@ int main(int argc, char** argv) {
         const std::unique_ptr<Program> program = parser.parseProgram();
         AstPrinter printer(std::cout);
         printer.print(*program);
-    } else if (options.mode == Mode::HighlightAnsi) {
-        // The tree decides the colour of each name, so the program is parsed
-        // first, and the colours are given even if it has errors.
+    } else {
+        // --highlight=ansi and --highlight=html. The tree decides the colour
+        // of each name, so the program is parsed first; the colours are given
+        // even if it has errors.
         Parser parser(tokens, diagnostics);
         const std::unique_ptr<Program> program = parser.parseProgram();
         const std::vector<Category> categories = classifyTokens(tokens, *program, diagnostics);
-        enableAnsiColours();
-        writeAnsi(source, tokens, categories, std::cout);
-    } else {
-        // The other stages are added one by one in the following steps.
-        std::cerr << "bminor: this mode is not implemented yet\n";
-        return 1;
+
+        // The result goes to the -o file if there is one, else to the screen.
+        std::ostream* out = &std::cout;
+        std::ofstream file;
+        if (!options.outputPath.empty()) {
+            file.open(options.outputPath, std::ios::binary);
+            if (!file) {
+                std::cerr << "bminor: cannot write '" << options.outputPath << "'\n";
+                return 1;
+            }
+            out = &file;
+        }
+
+        if (options.mode == Mode::HighlightAnsi) {
+            if (out == &std::cout) {
+                enableAnsiColours();
+            }
+            writeAnsi(source, tokens, categories, *out);
+        } else {
+            writeHtml(source, tokens, categories, options.inputPath, *out);
+        }
     }
 
     printDiagnostics(diagnostics, std::cerr);

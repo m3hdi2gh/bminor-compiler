@@ -23,6 +23,7 @@ add_library(bminor_core STATIC
     src/parser.cpp
     src/highlighter.cpp
     src/ansi_writer.cpp
+    src/html_writer.cpp
 )
 target_include_directories(bminor_core PUBLIC include)
 
