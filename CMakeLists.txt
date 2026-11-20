@@ -20,6 +20,7 @@ add_library(bminor_core STATIC
     src/lexer.cpp
     src/ast.cpp
     src/ast_printer.cpp
+    src/parser.cpp
 )
 target_include_directories(bminor_core PUBLIC include)
 

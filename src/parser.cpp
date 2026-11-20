@@ -1,0 +1,524 @@
+#include "parser.hpp"
+
+#include <utility>
+
+namespace {
+
+// Thrown by Parser::error() to stop at the first syntax error.
+struct ParseError {};
+
+// How a token is named in an error message.
+std::string describe(const Token& token) {
+    if (token.type == TokenType::EndOfFile) {
+        return "end of file";
+    }
+    return "'" + token.lexeme + "'";
+}
+
+// A binary node starts where its left operand starts.
+std::unique_ptr<Expr> makeBinary(const std::string& op, std::unique_ptr<Expr> left,
+                                 std::unique_ptr<Expr> right) {
+    auto node = std::make_unique<BinaryExpr>();
+    node->loc = left->loc;
+    node->op = op;
+    node->left = std::move(left);
+    node->right = std::move(right);
+    return node;
+}
+
+}  // namespace
+
+Parser::Parser(const std::vector<Token>& tokens, DiagnosticList& diagnostics)
+    : tokens_(tokens), diagnostics_(diagnostics) {
+    for (std::size_t i = 0; i < tokens.size(); i++) {
+        if (tokens[i].type != TokenType::Comment && tokens[i].type != TokenType::Invalid) {
+            significant_.push_back(i);
+        }
+    }
+}
+
+// ---- Declarations and types
+
+// program ⇐ { declaration } EOF
+std::unique_ptr<Program> Parser::parseProgram() {
+    auto program = std::make_unique<Program>();
+    program->loc = peek().loc;
+    try {
+        while (!atEnd()) {
+            program->declarations.push_back(parseDeclaration());
+        }
+    } catch (const ParseError&) {
+        // For now the first syntax error ends parsing.
+    }
+    return program;
+}
+
+// declaration ⇐ IDENT ":" decl_rest
+std::unique_ptr<Decl> Parser::parseDeclaration() {
+    if (!check(TokenType::Identifier)) {
+        error("expected declaration, got " + describe(peek()));
+    }
+    const std::size_t nameToken = position();
+    const Token& name = advance();
+    expect(TokenType::Colon, ":");
+    return parseDeclRest(name, nameToken);
+}
+
+// decl_rest ⇐ function_type function_rest
+//           | value_type [ "=" initializer ] ";"
+// The keyword "function" decides which one it is.
+std::unique_ptr<Decl> Parser::parseDeclRest(const Token& name, std::size_t nameToken) {
+    if (checkKeyword("function")) {
+        auto decl = std::make_unique<FuncDecl>();
+        decl->loc = name.loc;
+        decl->name = name.lexeme;
+        decl->nameToken = nameToken;
+        decl->typeNode = parseFunctionType();
+        decl->body = parseFunctionRest();
+        return decl;
+    }
+    auto decl = std::make_unique<VarDecl>();
+    decl->loc = name.loc;
+    decl->name = name.lexeme;
+    decl->nameToken = nameToken;
+    decl->typeNode = parseValueType();
+    if (match(TokenType::Assign)) {
+        decl->init = parseInitializer();
+    }
+    expect(TokenType::Semicolon, ";");
+    return decl;
+}
+
+// function_rest ⇐ ";" | "=" block
+// A prototype has no body, so it returns null.
+std::unique_ptr<BlockStmt> Parser::parseFunctionRest() {
+    if (match(TokenType::Semicolon)) {
+        return nullptr;
+    }
+    if (!match(TokenType::Assign)) {
+        error("expected ';' or '=' after the function type, got " + describe(peek()));
+    }
+    return parseBlock();
+}
+
+// initializer ⇐ expression | array_init
+std::unique_ptr<Expr> Parser::parseInitializer() {
+    if (check(TokenType::LBrace)) {
+        return parseArrayInit();
+    }
+    return parseExpression();
+}
+
+// array_init ⇐ "{" initializer { "," initializer } "}"
+std::unique_ptr<Expr> Parser::parseArrayInit() {
+    auto init = std::make_unique<ArrayInit>();
+    init->loc = peek().loc;
+    expect(TokenType::LBrace, "{");
+    do {
+        init->elements.push_back(parseInitializer());
+    } while (match(TokenType::Comma));
+    expect(TokenType::RBrace, "}");
+    return init;
+}
+
+// type ⇐ value_type | function_type
+std::unique_ptr<TypeNode> Parser::parseType() {
+    if (checkKeyword("function")) {
+        return parseFunctionType();
+    }
+    return parseValueType();
+}
+
+// value_type ⇐ "integer" | "boolean" | "char" | "string" | "void"
+//            | "array" "[" [ expression ] "]" type
+std::unique_ptr<TypeNode> Parser::parseValueType() {
+    auto type = std::make_unique<TypeNode>();
+    type->loc = peek().loc;
+    if (matchKeyword("integer")) {
+        type->kind = TypeKind::Integer;
+    } else if (matchKeyword("boolean")) {
+        type->kind = TypeKind::Boolean;
+    } else if (matchKeyword("char")) {
+        type->kind = TypeKind::Char;
+    } else if (matchKeyword("string")) {
+        type->kind = TypeKind::String;
+    } else if (matchKeyword("void")) {
+        type->kind = TypeKind::Void;
+    } else if (matchKeyword("array")) {
+        type->kind = TypeKind::Array;
+        expect(TokenType::LBracket, "[");
+        if (!check(TokenType::RBracket)) {
+            type->size = parseExpression();
+        }
+        expect(TokenType::RBracket, "]");
+        type->elementType = parseType();
+    } else {
+        error("expected type, got " + describe(peek()));
+    }
+    return type;
+}
+
+// function_type ⇐ "function" type "(" [ params ] ")"
+std::unique_ptr<TypeNode> Parser::parseFunctionType() {
+    auto type = std::make_unique<TypeNode>();
+    type->loc = peek().loc;
+    type->kind = TypeKind::Function;
+    advance();  // "function"
+    type->returnType = parseType();
+    expect(TokenType::LParen, "(");
+    if (!check(TokenType::RParen)) {
+        type->params = parseParams();
+    }
+    expect(TokenType::RParen, ")");
+    return type;
+}
+
+// params ⇐ param { "," param }
+std::vector<std::unique_ptr<Param>> Parser::parseParams() {
+    std::vector<std::unique_ptr<Param>> params;
+    do {
+        params.push_back(parseParam());
+    } while (match(TokenType::Comma));
+    return params;
+}
+
+// param ⇐ IDENT ":" type
+std::unique_ptr<Param> Parser::parseParam() {
+    if (!check(TokenType::Identifier)) {
+        error("expected parameter name, got " + describe(peek()));
+    }
+    auto param = std::make_unique<Param>();
+    param->loc = peek().loc;
+    param->nameToken = position();
+    param->name = advance().lexeme;
+    expect(TokenType::Colon, ":");
+    param->typeNode = parseType();
+    return param;
+}
+
+// ---- Statements
+
+// block ⇐ "{" { statement } "}"
+std::unique_ptr<BlockStmt> Parser::parseBlock() {
+    auto block = std::make_unique<BlockStmt>();
+    block->loc = peek().loc;
+    expect(TokenType::LBrace, "{");
+    while (!check(TokenType::RBrace) && !atEnd()) {
+        block->statements.push_back(parseStatement());
+    }
+    expect(TokenType::RBrace, "}");
+    return block;
+}
+
+// statement ⇐ declaration | if_stmt | for_stmt | return_stmt
+//           | print_stmt | block | expr_stmt
+// An identifier followed by ':' begins a declaration. This is the only
+// place where the parser looks two tokens ahead (docs/grammar.md, section 7).
+std::unique_ptr<Stmt> Parser::parseStatement() {
+    if (check(TokenType::Identifier) && peekNext().type == TokenType::Colon) {
+        auto stmt = std::make_unique<DeclStmt>();
+        stmt->loc = peek().loc;
+        stmt->decl = parseDeclaration();
+        return stmt;
+    }
+    if (check(TokenType::LBrace)) {
+        return parseBlock();
+    }
+    return parseExprStmt();
+}
+
+// expr_stmt ⇐ expression ";"
+std::unique_ptr<Stmt> Parser::parseExprStmt() {
+    auto stmt = std::make_unique<ExprStmt>();
+    stmt->loc = peek().loc;
+    stmt->expr = parseExpression();
+    expect(TokenType::Semicolon, ";");
+    return stmt;
+}
+
+// expr_list ⇐ expression { "," expression }
+std::vector<std::unique_ptr<Expr>> Parser::parseExprList() {
+    std::vector<std::unique_ptr<Expr>> list;
+    do {
+        list.push_back(parseExpression());
+    } while (match(TokenType::Comma));
+    return list;
+}
+
+// ---- Expressions
+
+// expression ⇐ logical_or [ "=" expression ]
+// Calling parseExpression() again for the right side makes '=' right-
+// associative: a = b = c is a = (b = c).
+std::unique_ptr<Expr> Parser::parseExpression() {
+    std::unique_ptr<Expr> left = parseLogicalOr();
+    if (!check(TokenType::Assign)) {
+        return left;
+    }
+    advance();  // "="
+    // The grammar allows any expression on the left; only a variable or an
+    // array element can really be assigned to.
+    if (dynamic_cast<Identifier*>(left.get()) == nullptr &&
+        dynamic_cast<IndexExpr*>(left.get()) == nullptr) {
+        errorAt(left->loc, "the left side of '=' must be a variable or an array element");
+    }
+    auto assign = std::make_unique<AssignExpr>();
+    assign->loc = left->loc;
+    assign->target = std::move(left);
+    assign->value = parseExpression();
+    return assign;
+}
+
+// logical_or ⇐ logical_and { "||" logical_and }
+// The loop builds the tree from the left, so the operator is left-associative.
+std::unique_ptr<Expr> Parser::parseLogicalOr() {
+    std::unique_ptr<Expr> left = parseLogicalAnd();
+    while (checkOperator("||")) {
+        const std::string op = advance().lexeme;
+        std::unique_ptr<Expr> right = parseLogicalAnd();
+        left = makeBinary(op, std::move(left), std::move(right));
+    }
+    return left;
+}
+
+// logical_and ⇐ equality { "&&" equality }
+std::unique_ptr<Expr> Parser::parseLogicalAnd() {
+    std::unique_ptr<Expr> left = parseEquality();
+    while (checkOperator("&&")) {
+        const std::string op = advance().lexeme;
+        std::unique_ptr<Expr> right = parseEquality();
+        left = makeBinary(op, std::move(left), std::move(right));
+    }
+    return left;
+}
+
+// equality ⇐ relational { "==" relational | "!=" relational }
+std::unique_ptr<Expr> Parser::parseEquality() {
+    std::unique_ptr<Expr> left = parseRelational();
+    while (checkOperator("==") || checkOperator("!=")) {
+        const std::string op = advance().lexeme;
+        std::unique_ptr<Expr> right = parseRelational();
+        left = makeBinary(op, std::move(left), std::move(right));
+    }
+    return left;
+}
+
+// relational ⇐ additive { "<" additive | "<=" additive | ">" additive | ">=" additive }
+std::unique_ptr<Expr> Parser::parseRelational() {
+    std::unique_ptr<Expr> left = parseAdditive();
+    while (checkOperator("<") || checkOperator("<=") || checkOperator(">") ||
+           checkOperator(">=")) {
+        const std::string op = advance().lexeme;
+        std::unique_ptr<Expr> right = parseAdditive();
+        left = makeBinary(op, std::move(left), std::move(right));
+    }
+    return left;
+}
+
+// additive ⇐ multiplicative { "+" multiplicative | "-" multiplicative }
+std::unique_ptr<Expr> Parser::parseAdditive() {
+    std::unique_ptr<Expr> left = parseMultiplicative();
+    while (checkOperator("+") || checkOperator("-")) {
+        const std::string op = advance().lexeme;
+        std::unique_ptr<Expr> right = parseMultiplicative();
+        left = makeBinary(op, std::move(left), std::move(right));
+    }
+    return left;
+}
+
+// multiplicative ⇐ exponent { "*" exponent | "/" exponent | "%" exponent }
+std::unique_ptr<Expr> Parser::parseMultiplicative() {
+    std::unique_ptr<Expr> left = parseExponent();
+    while (checkOperator("*") || checkOperator("/") || checkOperator("%")) {
+        const std::string op = advance().lexeme;
+        std::unique_ptr<Expr> right = parseExponent();
+        left = makeBinary(op, std::move(left), std::move(right));
+    }
+    return left;
+}
+
+// exponent ⇐ unary [ "^" exponent ]
+// The call to parseExponent() on the right makes '^' right-associative:
+// 2^3^2 is 2^(3^2).
+std::unique_ptr<Expr> Parser::parseExponent() {
+    std::unique_ptr<Expr> left = parseUnary();
+    if (!checkOperator("^")) {
+        return left;
+    }
+    const std::string op = advance().lexeme;
+    std::unique_ptr<Expr> right = parseExponent();
+    return makeBinary(op, std::move(left), std::move(right));
+}
+
+// unary ⇐ "-" unary | "!" unary | postfix
+std::unique_ptr<Expr> Parser::parseUnary() {
+    if (checkOperator("-") || checkOperator("!")) {
+        auto node = std::make_unique<UnaryExpr>();
+        node->loc = peek().loc;
+        node->op = advance().lexeme;
+        node->operand = parseUnary();
+        return node;
+    }
+    return parsePostfix();
+}
+
+// postfix ⇐ primary { "[" expression "]" | "(" [ expr_list ] ")" | "++" | "--" }
+// Every pass of the loop wraps the expression built so far in a new node.
+std::unique_ptr<Expr> Parser::parsePostfix() {
+    std::unique_ptr<Expr> expr = parsePrimary();
+    while (true) {
+        if (match(TokenType::LBracket)) {
+            auto node = std::make_unique<IndexExpr>();
+            node->loc = expr->loc;
+            node->array = std::move(expr);
+            node->index = parseExpression();
+            expect(TokenType::RBracket, "]");
+            expr = std::move(node);
+        } else if (match(TokenType::LParen)) {
+            auto call = std::make_unique<CallExpr>();
+            call->loc = expr->loc;
+            // B-Minor calls functions only by their name.
+            if (auto* name = dynamic_cast<Identifier*>(expr.get())) {
+                call->callee = name->name;
+                call->calleeToken = name->token;
+            } else {
+                errorAt(expr->loc, "only a function name can be called");
+            }
+            if (!check(TokenType::RParen)) {
+                call->args = parseExprList();
+            }
+            expect(TokenType::RParen, ")");
+            expr = std::move(call);
+        } else if (checkOperator("++") || checkOperator("--")) {
+            auto node = std::make_unique<PostfixExpr>();
+            node->loc = expr->loc;
+            node->op = advance().lexeme;
+            node->operand = std::move(expr);
+            expr = std::move(node);
+        } else {
+            return expr;
+        }
+    }
+}
+
+// primary ⇐ IDENT | INT | BOOL | CHAR | STRING | "(" expression ")"
+// Parentheses only group, so they get no node of their own.
+std::unique_ptr<Expr> Parser::parsePrimary() {
+    const Token& token = peek();
+    switch (token.type) {
+        case TokenType::Identifier: {
+            auto node = std::make_unique<Identifier>();
+            node->loc = token.loc;
+            node->name = token.lexeme;
+            node->token = position();
+            advance();
+            return node;
+        }
+        case TokenType::Integer: {
+            auto node = std::make_unique<IntLiteral>();
+            node->loc = token.loc;
+            node->value = token.intValue;
+            advance();
+            return node;
+        }
+        case TokenType::Boolean: {
+            auto node = std::make_unique<BoolLiteral>();
+            node->loc = token.loc;
+            node->value = token.lexeme == "true";
+            advance();
+            return node;
+        }
+        case TokenType::Char: {
+            auto node = std::make_unique<CharLiteral>();
+            node->loc = token.loc;
+            node->value = token.charValue;
+            advance();
+            return node;
+        }
+        case TokenType::String: {
+            auto node = std::make_unique<StringLiteral>();
+            node->loc = token.loc;
+            node->value = token.stringValue;
+            advance();
+            return node;
+        }
+        case TokenType::LParen: {
+            advance();
+            std::unique_ptr<Expr> inner = parseExpression();
+            expect(TokenType::RParen, ")");
+            return inner;
+        }
+        default:
+            error("expected expression, got " + describe(token));
+    }
+}
+
+// ---- Reading tokens
+
+const Token& Parser::peek() const { return tokens_[significant_[current_]]; }
+
+const Token& Parser::peekNext() const {
+    const std::size_t next = current_ + 1 < significant_.size() ? current_ + 1 : current_;
+    return tokens_[significant_[next]];
+}
+
+std::size_t Parser::position() const { return significant_[current_]; }
+
+bool Parser::atEnd() const { return peek().type == TokenType::EndOfFile; }
+
+// Reads the next token and returns it. At the end it stays on EOF.
+const Token& Parser::advance() {
+    const Token& token = peek();
+    if (!atEnd()) {
+        current_++;
+    }
+    return token;
+}
+
+bool Parser::check(TokenType type) const { return peek().type == type; }
+
+bool Parser::checkKeyword(const char* word) const {
+    return peek().type == TokenType::Keyword && peek().lexeme == word;
+}
+
+bool Parser::checkOperator(const char* op) const {
+    return peek().type == TokenType::Operator && peek().lexeme == op;
+}
+
+bool Parser::match(TokenType type) {
+    if (!check(type)) {
+        return false;
+    }
+    advance();
+    return true;
+}
+
+bool Parser::matchKeyword(const char* word) {
+    if (!checkKeyword(word)) {
+        return false;
+    }
+    advance();
+    return true;
+}
+
+// Reads the token that must come next, or reports that it is missing.
+bool Parser::expect(TokenType type, const char* text) {
+    if (match(type)) {
+        return true;
+    }
+    error(std::string("missing '") + text + "' before " + describe(peek()));
+}
+
+// ---- Errors
+
+// Reports a syntax error at the next token and stops parsing.
+void Parser::error(const std::string& message) {
+    diagnostics_.error(peek().loc, message);
+    throw ParseError{};
+}
+
+// Reports an error that does not disturb parsing, such as a wrong
+// assignment target.
+void Parser::errorAt(const SourceLocation& loc, const std::string& message) {
+    diagnostics_.error(loc, message);
+}

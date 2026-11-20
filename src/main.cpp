@@ -3,14 +3,18 @@
 // This file only handles the command line: it decides which stage to run
 // and on which file. The stages themselves live in their own modules.
 
+#include <algorithm>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
 
+#include "ast_printer.hpp"
 #include "diagnostics.hpp"
 #include "lexer.hpp"
+#include "parser.hpp"
 #include "token.hpp"
 
 namespace {
@@ -104,8 +108,17 @@ void printTokens(const std::vector<Token>& tokens, std::ostream& out) {
     }
 }
 
+// The lexer and the parser report their errors separately, so the errors are
+// sorted by their position in the file before printing.
 void printDiagnostics(const DiagnosticList& diagnostics, std::ostream& out) {
-    for (const Diagnostic& diagnostic : diagnostics.items()) {
+    std::vector<Diagnostic> sorted = diagnostics.items();
+    std::stable_sort(sorted.begin(), sorted.end(), [](const Diagnostic& a, const Diagnostic& b) {
+        if (a.loc.line != b.loc.line) {
+            return a.loc.line < b.loc.line;
+        }
+        return a.loc.column < b.loc.column;
+    });
+    for (const Diagnostic& diagnostic : sorted) {
         out << diagnostic.toString() << '\n';
     }
 }
@@ -138,6 +151,11 @@ int main(int argc, char** argv) {
 
     if (options.mode == Mode::Tokens) {
         printTokens(tokens, std::cout);
+    } else if (options.mode == Mode::Ast) {
+        Parser parser(tokens, diagnostics);
+        const std::unique_ptr<Program> program = parser.parseProgram();
+        AstPrinter printer(std::cout);
+        printer.print(*program);
     } else {
         // The other stages are added one by one in the following steps.
         std::cerr << "bminor: this mode is not implemented yet\n";
