@@ -18,6 +18,8 @@ add_library(bminor_core STATIC
     src/token.cpp
     src/diagnostics.cpp
     src/lexer.cpp
+    src/ast.cpp
+    src/ast_printer.cpp
 )
 target_include_directories(bminor_core PUBLIC include)
 
