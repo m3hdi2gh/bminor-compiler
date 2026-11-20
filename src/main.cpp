@@ -11,11 +11,21 @@
 #include <string>
 #include <vector>
 
+#include "ansi_writer.hpp"
 #include "ast_printer.hpp"
 #include "diagnostics.hpp"
+#include "highlighter.hpp"
 #include "lexer.hpp"
 #include "parser.hpp"
 #include "token.hpp"
+
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#ifndef NOMINMAX
+#define NOMINMAX  // keeps windows.h from defining min and max as macros
+#endif
+#include <windows.h>
+#endif
 
 namespace {
 
@@ -123,6 +133,18 @@ void printDiagnostics(const DiagnosticList& diagnostics, std::ostream& out) {
     }
 }
 
+// Windows consoles show ANSI colours only after this mode is switched on.
+// Other systems, and Windows when the output is not a console, need nothing.
+void enableAnsiColours() {
+#ifdef _WIN32
+    const HANDLE console = GetStdHandle(STD_OUTPUT_HANDLE);
+    DWORD mode = 0;
+    if (GetConsoleMode(console, &mode)) {
+        SetConsoleMode(console, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+    }
+#endif
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -156,6 +178,14 @@ int main(int argc, char** argv) {
         const std::unique_ptr<Program> program = parser.parseProgram();
         AstPrinter printer(std::cout);
         printer.print(*program);
+    } else if (options.mode == Mode::HighlightAnsi) {
+        // The tree decides the colour of each name, so the program is parsed
+        // first, and the colours are given even if it has errors.
+        Parser parser(tokens, diagnostics);
+        const std::unique_ptr<Program> program = parser.parseProgram();
+        const std::vector<Category> categories = classifyTokens(tokens, *program, diagnostics);
+        enableAnsiColours();
+        writeAnsi(source, tokens, categories, std::cout);
     } else {
         // The other stages are added one by one in the following steps.
         std::cerr << "bminor: this mode is not implemented yet\n";

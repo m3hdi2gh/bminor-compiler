@@ -22,6 +22,7 @@ add_library(bminor_core STATIC
     src/ast_printer.cpp
     src/parser.cpp
     src/highlighter.cpp
+    src/ansi_writer.cpp
 )
 target_include_directories(bminor_core PUBLIC include)
 
