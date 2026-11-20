@@ -25,3 +25,11 @@ add_golden_test(tokens_bad_char --tokens invalid/bad_char.bminor)
 # Every kind of token, and every lexical error of docs/lexical-spec.md.
 add_golden_test(tokens_all_kinds --tokens valid/all_tokens.bminor)
 add_golden_test(tokens_lexical_errors --tokens invalid/lexical_errors.bminor)
+
+# Syntax trees: the tree on page 12 of the project statement is part of
+# ast_factorial; the others cover the slide examples, operator precedence
+# and every kind of node.
+add_golden_test(ast_factorial --ast valid/factorial.bminor)
+add_golden_test(ast_slide_examples --ast valid/slide_examples.bminor)
+add_golden_test(ast_precedence --ast valid/precedence.bminor)
+add_golden_test(ast_all_kinds --ast valid/all_tokens.bminor)

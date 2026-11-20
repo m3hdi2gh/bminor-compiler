@@ -1,0 +1,16 @@
+// Precedence, associativity and the dangling else
+// (docs/grammar.md, sections 3 and 7).
+main: function integer () = {
+    x: integer = 1 + 2 * 3;
+    y: integer = 10 - 4 - 3;
+    z: integer = 2 ^ 3 ^ 2;
+    w: integer = -2 ^ 2;
+    p: boolean = true;
+    q: boolean = false;
+    r: boolean = p || q && p;
+    s: boolean = x < y == z < w;
+    x = y = z;
+    if (p) if (q) print 1; else print 2;
+    v: array [3] integer = {1, 2, 3};
+    return v[0]++ * -x;
+}

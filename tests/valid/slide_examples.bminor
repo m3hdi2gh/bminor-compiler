@@ -1,0 +1,37 @@
+// The example programs of the B-Minor slides, written with plain ASCII quotes.
+
+// Slide 7: variables of the atomic types.
+x: integer;
+y: integer = 123;
+b: boolean = false;
+c: char = 'q';
+s: string = "hello world\n";
+
+// Slide 10: arrays, without and with an initializer.
+a: array [5] integer;
+a2: array [5] integer = {1,2,3,4,5};
+
+// Slide 19: print takes a list of expressions of any type.
+report: function void ( temp: integer ) = {
+    print "The temperature is: ", temp, " degrees\n";
+}
+
+// Slide 20
+square: function integer ( x: integer ) = {
+    return x^2;
+}
+
+// Slide 22
+printarray: function void
+( a: array [] integer, size: integer ) = {
+    i: integer;
+    for( i=0;i<size;i++) {
+        print a[i], "\n";
+    }
+}
+
+// Slide 23
+puts: function void ( s: string );
+main: function integer () = {
+    puts("hello world");
+}
