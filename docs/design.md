@@ -159,7 +159,8 @@ writing the code.
   normally.
 - **D23. Every node's location is the location of its first token,** as the project
   statement asks; for `a + b` that is the location of `a`. Parentheses only group, so
-  they get no node.
+  they get no node, but a node that begins with one starts there: in `(1 + 2) * 3` the
+  product starts at the parenthesis and the sum at `1`.
 - **D24. Two rules are checked by the parser,** because the grammar alone allows
   more: only a variable or an array element can be assigned to, and only a function
   name can be called. These errors do not disturb parsing.

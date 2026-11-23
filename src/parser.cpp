@@ -32,11 +32,12 @@ std::string describe(const Token& token) {
     return "'" + token.lexeme + "'";
 }
 
-// A binary node starts where its left operand starts.
-std::unique_ptr<Expr> makeBinary(const std::string& op, std::unique_ptr<Expr> left,
-                                 std::unique_ptr<Expr> right) {
+// `start` is the position of the first token of the left operand, which is
+// where the binary node starts. For (a + b) * c that is the parenthesis.
+std::unique_ptr<Expr> makeBinary(const SourceLocation& start, const std::string& op,
+                                 std::unique_ptr<Expr> left, std::unique_ptr<Expr> right) {
     auto node = std::make_unique<BinaryExpr>();
-    node->loc = left->loc;
+    node->loc = start;
     node->op = op;
     node->left = std::move(left);
     node->right = std::move(right);
@@ -415,6 +416,7 @@ std::unique_ptr<Expr> Parser::parseExpression() {
     if (tooDeep()) {
         return errorExpr();
     }
+    const SourceLocation& start = peek().loc;
     std::unique_ptr<Expr> left = parseLogicalOr();
     if (!check(TokenType::Assign)) {
         return left;
@@ -427,7 +429,7 @@ std::unique_ptr<Expr> Parser::parseExpression() {
         errorAt(left->loc, "the left side of '=' must be a variable or an array element");
     }
     auto assign = std::make_unique<AssignExpr>();
-    assign->loc = left->loc;
+    assign->loc = start;
     assign->target = std::move(left);
     assign->value = parseExpression();
     return assign;
@@ -436,6 +438,7 @@ std::unique_ptr<Expr> Parser::parseExpression() {
 // logical_or ⇐ logical_and { "||" logical_and }
 // The loop builds the tree from the left, so the operator is left-associative.
 std::unique_ptr<Expr> Parser::parseLogicalOr() {
+    const SourceLocation& start = peek().loc;
     std::unique_ptr<Expr> left = parseLogicalAnd();
     int operators = 0;
     while (checkOperator("||")) {
@@ -444,13 +447,14 @@ std::unique_ptr<Expr> Parser::parseLogicalOr() {
         }
         const std::string op = advance().lexeme;
         std::unique_ptr<Expr> right = parseLogicalAnd();
-        left = makeBinary(op, std::move(left), std::move(right));
+        left = makeBinary(start, op, std::move(left), std::move(right));
     }
     return left;
 }
 
 // logical_and ⇐ equality { "&&" equality }
 std::unique_ptr<Expr> Parser::parseLogicalAnd() {
+    const SourceLocation& start = peek().loc;
     std::unique_ptr<Expr> left = parseEquality();
     int operators = 0;
     while (checkOperator("&&")) {
@@ -459,13 +463,14 @@ std::unique_ptr<Expr> Parser::parseLogicalAnd() {
         }
         const std::string op = advance().lexeme;
         std::unique_ptr<Expr> right = parseEquality();
-        left = makeBinary(op, std::move(left), std::move(right));
+        left = makeBinary(start, op, std::move(left), std::move(right));
     }
     return left;
 }
 
 // equality ⇐ relational { "==" relational | "!=" relational }
 std::unique_ptr<Expr> Parser::parseEquality() {
+    const SourceLocation& start = peek().loc;
     std::unique_ptr<Expr> left = parseRelational();
     int operators = 0;
     while (checkOperator("==") || checkOperator("!=")) {
@@ -474,13 +479,14 @@ std::unique_ptr<Expr> Parser::parseEquality() {
         }
         const std::string op = advance().lexeme;
         std::unique_ptr<Expr> right = parseRelational();
-        left = makeBinary(op, std::move(left), std::move(right));
+        left = makeBinary(start, op, std::move(left), std::move(right));
     }
     return left;
 }
 
 // relational ⇐ additive { "<" additive | "<=" additive | ">" additive | ">=" additive }
 std::unique_ptr<Expr> Parser::parseRelational() {
+    const SourceLocation& start = peek().loc;
     std::unique_ptr<Expr> left = parseAdditive();
     int operators = 0;
     while (checkOperator("<") || checkOperator("<=") || checkOperator(">") ||
@@ -490,13 +496,14 @@ std::unique_ptr<Expr> Parser::parseRelational() {
         }
         const std::string op = advance().lexeme;
         std::unique_ptr<Expr> right = parseAdditive();
-        left = makeBinary(op, std::move(left), std::move(right));
+        left = makeBinary(start, op, std::move(left), std::move(right));
     }
     return left;
 }
 
 // additive ⇐ multiplicative { "+" multiplicative | "-" multiplicative }
 std::unique_ptr<Expr> Parser::parseAdditive() {
+    const SourceLocation& start = peek().loc;
     std::unique_ptr<Expr> left = parseMultiplicative();
     int operators = 0;
     while (checkOperator("+") || checkOperator("-")) {
@@ -505,13 +512,14 @@ std::unique_ptr<Expr> Parser::parseAdditive() {
         }
         const std::string op = advance().lexeme;
         std::unique_ptr<Expr> right = parseMultiplicative();
-        left = makeBinary(op, std::move(left), std::move(right));
+        left = makeBinary(start, op, std::move(left), std::move(right));
     }
     return left;
 }
 
 // multiplicative ⇐ exponent { "*" exponent | "/" exponent | "%" exponent }
 std::unique_ptr<Expr> Parser::parseMultiplicative() {
+    const SourceLocation& start = peek().loc;
     std::unique_ptr<Expr> left = parseExponent();
     int operators = 0;
     while (checkOperator("*") || checkOperator("/") || checkOperator("%")) {
@@ -520,7 +528,7 @@ std::unique_ptr<Expr> Parser::parseMultiplicative() {
         }
         const std::string op = advance().lexeme;
         std::unique_ptr<Expr> right = parseExponent();
-        left = makeBinary(op, std::move(left), std::move(right));
+        left = makeBinary(start, op, std::move(left), std::move(right));
     }
     return left;
 }
@@ -529,6 +537,7 @@ std::unique_ptr<Expr> Parser::parseMultiplicative() {
 // The call to parseExponent() on the right makes '^' right-associative:
 // 2^3^2 is 2^(3^2).
 std::unique_ptr<Expr> Parser::parseExponent() {
+    const SourceLocation& start = peek().loc;
     std::unique_ptr<Expr> left = parseUnary();
     if (!checkOperator("^")) {
         return left;
@@ -536,7 +545,7 @@ std::unique_ptr<Expr> Parser::parseExponent() {
     const DepthGuard guard(depth_);
     const std::string op = advance().lexeme;
     std::unique_ptr<Expr> right = tooDeep() ? errorExpr() : parseExponent();
-    return makeBinary(op, std::move(left), std::move(right));
+    return makeBinary(start, op, std::move(left), std::move(right));
 }
 
 // unary ⇐ "-" unary | "!" unary | postfix
@@ -558,6 +567,7 @@ std::unique_ptr<Expr> Parser::parseUnary() {
 // postfix ⇐ primary { "[" expression "]" | "(" [ expr_list ] ")" | "++" | "--" }
 // Every pass of the loop wraps the expression built so far in a new node.
 std::unique_ptr<Expr> Parser::parsePostfix() {
+    const SourceLocation& start = peek().loc;
     std::unique_ptr<Expr> expr = parsePrimary();
     int operators = 0;
     while (check(TokenType::LBracket) || check(TokenType::LParen) || checkOperator("++") ||
@@ -567,14 +577,14 @@ std::unique_ptr<Expr> Parser::parsePostfix() {
         }
         if (match(TokenType::LBracket)) {
             auto node = std::make_unique<IndexExpr>();
-            node->loc = expr->loc;
+            node->loc = start;
             node->array = std::move(expr);
             node->index = parseExpression();
             expect(TokenType::RBracket, "]");
             expr = std::move(node);
         } else if (match(TokenType::LParen)) {
             auto call = std::make_unique<CallExpr>();
-            call->loc = expr->loc;
+            call->loc = start;
             // B-Minor calls functions only by their name.
             if (auto* name = dynamic_cast<Identifier*>(expr.get())) {
                 call->callee = name->name;
@@ -589,7 +599,7 @@ std::unique_ptr<Expr> Parser::parsePostfix() {
             expr = std::move(call);
         } else {
             auto node = std::make_unique<PostfixExpr>();  // ++ or --
-            node->loc = expr->loc;
+            node->loc = start;
             node->op = advance().lexeme;
             node->operand = std::move(expr);
             expr = std::move(node);
@@ -599,7 +609,8 @@ std::unique_ptr<Expr> Parser::parsePostfix() {
 }
 
 // primary ⇐ IDENT | INT | BOOL | CHAR | STRING | "(" expression ")"
-// Parentheses only group, so they get no node of their own.
+// Parentheses only group, so they get no node of their own. A node whose
+// first token is the parenthesis still starts there: see makeBinary().
 std::unique_ptr<Expr> Parser::parsePrimary() {
     const Token& token = peek();
     switch (token.type) {

@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "ast.hpp"
+#include "ast_printer.hpp"
 #include "diagnostics.hpp"
 #include "lexer.hpp"
 #include "parser.hpp"
@@ -199,6 +200,33 @@ int main(int argc, char** argv) {
             parse(readFile(folder + "/invalid/page13.bminor"), diagnostics);
         check(diagnostics.items().size() == 2, "page 13: two errors");
         check(program->declarations.size() == 3, "page 13: three declarations");
+    }
+
+    // A node starts at its first token. When that token is a parenthesis,
+    // the node starts there, and the nodes inside keep their own positions.
+    {
+        DiagnosticList diagnostics;
+        const std::unique_ptr<Program> program = parse(
+            "x: integer = (1 + 2) * 3;\n"
+            "f: function void () = { (a)[0]++; (a) = 1; }\n",
+            diagnostics);
+        std::ostringstream tree;
+        AstPrinter printer(tree);
+        printer.print(*program);
+        for (const char* line : {
+                 "init: BinaryExpr(op='*', loc=1:14)",
+                 "left: BinaryExpr(op='+', loc=1:15)",
+                 "left: IntLiteral(value=1, loc=1:15)",
+                 "expr: PostfixExpr(op='++', loc=2:25)",
+                 "operand: IndexExpr(loc=2:25)",
+                 "array: Identifier(name='a', loc=2:26)",
+                 "expr: AssignExpr(loc=2:35)",
+                 "target: Identifier(name='a', loc=2:36)",
+             }) {
+            check(tree.str().find(line) != std::string::npos,
+                  std::string("parentheses: no ") + line);
+        }
+        check(!diagnostics.hasErrors(), "parentheses: no errors");
     }
 
     // The limits. Each of these programs is correct, but too big: it gives
