@@ -83,9 +83,10 @@ declarations of slides 7 and 10, the `print` statement of slide 19, `square`
 (slide 20), `printarray` (slide 22), and `puts` and `main` (slide 23).
 
 The grammar describes only the shape of a program. Rules such as "`void` is only a
-return type", "a global initializer is a constant", "functions do not nest" and
-"only a variable or an array element can stand left of `=`" are checked later, on
-the syntax tree.
+return type", "a global initializer is a constant" and "functions do not nest" are
+checked later, on the syntax tree. Two rules are simple enough for the parser to
+check already: only a variable or an array element can stand left of `=`, and only
+a function name can be called.
 
 ## 3. Operator precedence
 
@@ -123,9 +124,11 @@ How the grammar produces this table:
 
 ## 4. Parsing strategy
 
-The parser is LL(1) recursive descent, written by hand. Each rule of section 2 is
-one function. A function looks at the next token to choose an alternative, calls
-the functions of the rules in it, and builds its part of the syntax tree.
+The parser is recursive descent, written by hand. It is LL(1) everywhere except in
+one place, which needs a second token of lookahead (section 7). Each rule of
+section 2 is one function. A function looks at the next token to choose an
+alternative, calls the functions of the rules in it, and builds its part of the
+syntax tree.
 
 Why LL and not LR:
 
