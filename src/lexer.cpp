@@ -29,6 +29,18 @@ bool isLeadByte(char c) { return (static_cast<unsigned char>(c) & 0xC0) == 0xC0;
 
 bool isContinuationByte(char c) { return (static_cast<unsigned char>(c) & 0xC0) == 0x80; }
 
+// The number of characters in `text`, counted like columns: a continuation
+// byte belongs to the character before it.
+std::size_t characterCount(const std::string& text) {
+    std::size_t count = 0;
+    for (const char c : text) {
+        if (!isContinuationByte(c)) {
+            count++;
+        }
+    }
+    return count;
+}
+
 // The character that an escape stands for: \n is a line feed, \0 is the
 // null character, and a backslash before any other character gives that
 // character itself, so \t is just the letter t.
@@ -186,7 +198,7 @@ Token Lexer::scanString() {
         if (c == '"') {
             Token token = makeToken(TokenType::String);
             token.stringValue = value;
-            if (value.size() > kMaxLength) {
+            if (characterCount(value) > kMaxLength) {
                 error(token, "string literal longer than 256 characters");
             }
             return token;
