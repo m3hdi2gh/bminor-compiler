@@ -149,6 +149,18 @@ void enableAnsiColours() {
 #endif
 }
 
+// The highlighted output copies the line breaks of the source. On Windows,
+// standard output is in text mode, which writes every line feed as CR LF, so
+// a file with Windows line endings would come out with CR CR LF. Binary mode
+// writes the bytes as they are. Other systems have no text mode.
+bool keepLineEndingsOnStdout() {
+#ifdef _WIN32
+    return _setmode(_fileno(stdout), _O_BINARY) != -1;
+#else
+    return true;
+#endif
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -202,17 +214,17 @@ int main(int argc, char** argv) {
             out = &file;
         }
 
-        if (options.mode == Mode::HighlightAnsi) {
-            if (out == &std::cout) {
-#ifdef _WIN32
-                // Keep the source line endings when writing to stdout.
-                if (_setmode(_fileno(stdout), _O_BINARY) == -1) {
-                    std::cerr << "bminor: cannot set stdout to binary mode\n";
-                    return 1;
-                }
-#endif
+        if (out == &std::cout) {
+            if (!keepLineEndingsOnStdout()) {
+                std::cerr << "bminor: cannot set stdout to binary mode\n";
+                return 1;
+            }
+            if (options.mode == Mode::HighlightAnsi) {
                 enableAnsiColours();
             }
+        }
+
+        if (options.mode == Mode::HighlightAnsi) {
             writeAnsi(source, tokens, categories, *out);
         } else {
             writeHtml(source, tokens, categories, options.inputPath, *out);
