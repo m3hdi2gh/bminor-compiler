@@ -4,6 +4,7 @@
 // and on which file. The stages themselves live in their own modules.
 
 #include <algorithm>
+#include <cstdio>
 #include <fstream>
 #include <iostream>
 #include <memory>
@@ -26,6 +27,8 @@
 #define NOMINMAX  // keeps windows.h from defining min and max as macros
 #endif
 #include <windows.h>
+#include <fcntl.h>
+#include <io.h>
 #endif
 
 namespace {
@@ -201,6 +204,13 @@ int main(int argc, char** argv) {
 
         if (options.mode == Mode::HighlightAnsi) {
             if (out == &std::cout) {
+#ifdef _WIN32
+                // Keep the source line endings when writing to stdout.
+                if (_setmode(_fileno(stdout), _O_BINARY) == -1) {
+                    std::cerr << "bminor: cannot set stdout to binary mode\n";
+                    return 1;
+                }
+#endif
                 enableAnsiColours();
             }
             writeAnsi(source, tokens, categories, *out);

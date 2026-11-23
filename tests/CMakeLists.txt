@@ -57,3 +57,12 @@ add_golden_test(ast_syntax_errors --ast invalid/syntax_errors.bminor)
 add_golden_test(highlight_ansi_factorial --highlight=ansi valid/factorial.bminor)
 add_golden_test(highlight_html_factorial --highlight=html valid/factorial.bminor)
 add_golden_test(highlight_ansi_errors --highlight=ansi invalid/syntax_errors.bminor)
+
+# Check stdout byte for byte, including the original line endings.
+foreach(ending LF CRLF)
+    add_test(NAME highlight_ansi_stdout_${ending}
+        COMMAND ${CMAKE_COMMAND}
+            -D BMINOR=$<TARGET_FILE:bminor>
+            -D ENDING=${ending}
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/check_ansi_stdout.cmake)
+endforeach()
