@@ -16,7 +16,6 @@ detail open, this document states the choice and the reason for it.
 4. [Choosing between matches](#4-choosing-between-matches)
 5. [How the lexer works](#5-how-the-lexer-works)
 6. [Lexical errors](#6-lexical-errors)
-7. [Examples](#7-examples)
 
 ## 1. Tokens
 
@@ -232,120 +231,22 @@ same as trying the keyword patterns first, and the automaton stays small (sectio
 
 ## 5. How the lexer works
 
-### 5.1 From regular expressions to a DFA
+The project statement allows a hand-written DFA, a regular expression library or a
+table-driven lexer. `bminor` uses a hand-written DFA: it needs no library, and it can
+track lines and columns and recover from errors as section 6 describes.
 
-The project statement describes the standard way to build a lexer from regular
-expressions:
-
-1. **Thompson's construction** turns each pattern into an NFA. A new start state with
-   epsilon moves to all of them joins them into one NFA.
-2. The **subset construction** turns this NFA into a DFA. Each accepting state is
-   labeled with the token it returns. After `return`, the DFA state contains the
-   accepting states of both `KW` and `IDENT`, and it gets the label of the pattern
-   listed first, `KW`. This is how the priority rule gets into the automaton.
-3. **Hopcroft's algorithm** minimizes the DFA. States with different labels are never
-   merged, because they return different tokens.
-4. The **scanner** runs the DFA from the current position and remembers the last
-   accepting state it passed. When no move is possible, the token ends at that state.
-   This is the longest-match rule.
-
-Tools such as lex and flex do these steps automatically. The project statement allows
-a hand-written DFA, a regular expression library or a table-driven lexer; `bminor` uses
-a hand-written DFA. A `switch` on the first character chooses a group of states, and
-each group is a short loop (section 5.2). Written by hand, the DFA can track lines and
-columns easily and recover from errors as section 6 describes, and it needs no library.
-Two choices keep it small:
-
+- The start state skips whitespace and then looks at the first character of the token.
+  A `switch` on that character chooses the next state: word, number, string, character
+  literal, comment, operator or delimiter.
+- Each of these states is a short loop that reads characters while they belong to the
+  token. A word, for example, goes on while the next character is a letter, a digit or
+  `_`.
+- For a two-character operator the lexer looks at one more character: after `<`, an
+  `=` gives `OP(<=)` and anything else gives `OP(<)`. This is the longest-match rule.
 - Reserved words have no states of their own. A word is scanned with the identifier
   states and then looked up in the reserved-word table (section 4.2).
 - For valid input, one character of lookahead is always enough, so the lexer never has
-  to go back to an earlier accepting state. Invalid input is handled by the rules of
-  section 6.
-
-### 5.2 Transition tables
-
-In these tables, **accept** ends the token. A character named in the table becomes part
-of the token. "Anything else" also covers the end of the input, and on "anything else"
-the character is left for the next token.
-
-**Start state**
-
-| Next character | Action |
-| --- | --- |
-| space, tab, CR, LF | skip it and stay in the start state |
-| letter or `_` | go to Word |
-| digit | go to Number |
-| `'` | go to Char |
-| `"` | go to String |
-| `/` | go to Slash |
-| `+` `-` `<` `>` `=` `!` `&` `\|` | continue in the operator pair table |
-| `*` `%` `^` | accept `OP` |
-| `(` `)` `{` `}` `[` `]` `,` `;` `:` | accept the delimiter |
-| end of input | accept `EOF` |
-| anything else | accept `INVALID` (error) |
-
-**Words and numbers**
-
-| State | Next character | Action |
-| --- | --- | --- |
-| Word | letter, digit or `_` | stay in Word |
-| Word | anything else | accept: `KW` or `BOOL` if the word is reserved, otherwise `IDENT` |
-| Number | digit | stay in Number |
-| Number | anything else | accept `INT` |
-
-**Operator pairs.** After the first character, the lexer looks at the next one.
-
-| First | Second | If the second one matches | Otherwise |
-| --- | --- | --- | --- |
-| `+` | `+` | `OP(++)` | `OP(+)` |
-| `-` | `-` | `OP(--)` | `OP(-)` |
-| `<` | `=` | `OP(<=)` | `OP(<)` |
-| `>` | `=` | `OP(>=)` | `OP(>)` |
-| `=` | `=` | `OP(==)` | `ASSIGN` |
-| `!` | `=` | `OP(!=)` | `OP(!)` |
-| `&` | `&` | `OP(&&)` | `INVALID('&')` (error) |
-| `\|` | `\|` | `OP(\|\|)` | `INVALID('\|')` (error) |
-
-**Slash and comments**
-
-| State | Next character | Action |
-| --- | --- | --- |
-| Slash | `/` | go to LineComment |
-| Slash | `*` | go to BlockComment |
-| Slash | anything else | accept `OP(/)` |
-| LineComment | CR, LF or end of input | accept `COMMENT`; the line break stays outside |
-| LineComment | anything else | stay in LineComment |
-| BlockComment | `*` | go to Star |
-| BlockComment | end of input | error: unterminated block comment |
-| BlockComment | anything else | stay in BlockComment |
-| Star | `/` | accept `COMMENT` |
-| Star | `*` | stay in Star |
-| Star | end of input | error: unterminated block comment |
-| Star | anything else | go to BlockComment |
-
-**Strings**
-
-| State | Next character | Action |
-| --- | --- | --- |
-| String | `"` | accept `STRING` |
-| String | `\` | go to StringEscape |
-| String | CR, LF or end of input | error: unterminated string literal |
-| String | anything else | stay in String |
-| StringEscape | CR, LF or end of input | error: unterminated string literal |
-| StringEscape | anything else | go to String |
-
-**Characters**
-
-| State | Next character | Action |
-| --- | --- | --- |
-| Char | `'` | error: empty character literal |
-| Char | `\` | go to CharEscape |
-| Char | CR, LF or end of input | error: missing closing quote |
-| Char | anything else | go to CharEnd |
-| CharEscape | CR, LF or end of input | error: missing closing quote |
-| CharEscape | anything else | go to CharEnd |
-| CharEnd | `'` | accept `CHAR` |
-| CharEnd | anything else | error: more than one character, or missing closing quote (section 6) |
+  to go back.
 
 ## 6. Lexical errors
 
@@ -391,45 +292,3 @@ Notes:
   lines. The line break is not part of the token.
 - A character that cannot be printed, or is not ASCII, appears in messages as its byte
   values in hexadecimal, for example `unexpected character 0x07`.
-
-## 7. Examples
-
-### 7.1 A valid function
-
-The example from the project statement:
-
-```
-factorial: function integer ( n: integer ) = {
-    if (n <= 1) return 1;
-    return n * factorial(n - 1);
-}
-```
-
-Tokens, without locations:
-
-```
-IDENT(factorial) COLON KW(function) KW(integer) LPAREN IDENT(n) COLON
-KW(integer) RPAREN ASSIGN LBRACE
-KW(if) LPAREN IDENT(n) OP(<=) INT(1) RPAREN KW(return) INT(1) SEMI
-KW(return) IDENT(n) OP(*) IDENT(factorial) LPAREN IDENT(n) OP(-) INT(1) RPAREN SEMI
-RBRACE EOF
-```
-
-### 7.2 An invalid character
-
-Also from the project statement:
-
-```
-x: integer = 5@;
-y: integer = 10;
-```
-
-`@` cannot start any token. The lexer reports
-`example.bminor:1:15: error: unexpected character '@'`, emits `INVALID('@')`, and
-scans the rest normally:
-
-```
-IDENT(x) COLON KW(integer) ASSIGN INT(5) INVALID('@') SEMI
-IDENT(y) COLON KW(integer) ASSIGN INT(10) SEMI
-EOF
-```

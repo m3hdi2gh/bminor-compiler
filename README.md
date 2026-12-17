@@ -99,7 +99,7 @@ lexer, the parser and the highlighter on many more inputs, random ones included.
 ## Documentation
 
 - [Lexical specification](docs/lexical-spec.md): token categories, regular expressions,
-  matching rules, the lexer's DFA and lexical errors.
+  matching rules and lexical errors.
 - [Grammar](docs/grammar.md): the EBNF grammar, operator precedence and the LL(1)
   analysis behind the parser.
 - [Design](docs/design.md): how the parts fit together, the data structures, and every
