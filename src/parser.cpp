@@ -293,9 +293,6 @@ std::unique_ptr<Stmt> Parser::parseStatement() {
     if (checkKeyword("for")) {
         return parseFor();
     }
-    if (checkKeyword("while")) {
-        return parseWhile();
-    }
     if (checkKeyword("return")) {
         return parseReturn();
     }
@@ -341,20 +338,6 @@ std::unique_ptr<Stmt> Parser::parseFor() {
     if (!check(TokenType::RParen)) {
         stmt->step = parseExpression();
     }
-    expect(TokenType::RParen, ")");
-    stmt->body = parseStatement();
-    return stmt;
-}
-
-// Not a rule of the grammar: B-Minor has no while loop (slide 18), but a
-// program may still contain one. It is reported once and then read like
-// for ( ; condition ; ), so that the code after it is parsed normally.
-std::unique_ptr<Stmt> Parser::parseWhile() {
-    auto stmt = std::make_unique<ForStmt>();
-    stmt->loc = advance().loc;  // "while"
-    errorAt(stmt->loc, "B-Minor has no while loop; use for ( ; condition ; ) instead");
-    expect(TokenType::LParen, "(");
-    stmt->condition = parseExpression();
     expect(TokenType::RParen, ")");
     stmt->body = parseStatement();
     return stmt;

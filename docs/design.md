@@ -154,9 +154,8 @@ writing the code.
 - **D17. Unary minus is above `^`,** as in the slide's table, so `-2^2` is `(-2)^2`.
 - **D18. Each of the three parts of a `for` may be empty,** as in C.
 - **D19. An `else` belongs to the nearest `if`** that has none yet.
-- **D20. B-Minor has no while loop (slide 18).** The parser reports a `while` once
-  and then reads it like `for ( ; condition ; )`, so the code after it is parsed
-  normally.
+- **D20. B-Minor has no while loop (slide 18).** `while` is only a reserved word: no
+  grammar rule uses it, so a `while` in a program is a syntax error.
 - **D23. Every node's location is the location of its first token,** as the project
   statement asks; for `a + b` that is the location of `a`. Parentheses only group, so
   they get no node, but a node that begins with one starts there: in `(1 + 2) * 3` the

@@ -128,7 +128,7 @@ an ordinary identifier.
 - The type names `integer`, `boolean`, `char`, `string` and `void` are keywords like the
   others. The highlighter later colours them as types, using the syntax tree.
 - `while` is reserved, but B-Minor has no while statement. The lexer returns
-  `KW(while)`, and the parser reports the error.
+  `KW(while)`, and the parser reports a syntax error.
 
 ### 3.4 Integer literals
 

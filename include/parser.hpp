@@ -52,7 +52,6 @@ private:
     std::unique_ptr<Stmt> parseStatement();
     std::unique_ptr<Stmt> parseIf();
     std::unique_ptr<Stmt> parseFor();
-    std::unique_ptr<Stmt> parseWhile();
     std::unique_ptr<Stmt> parseReturn();
     std::unique_ptr<Stmt> parsePrint();
     std::unique_ptr<Stmt> parseExprStmt();

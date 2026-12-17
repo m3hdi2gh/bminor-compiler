@@ -240,8 +240,7 @@ by the keyword `function` in `decl_rest`, so this is still an LL(1) choice.
 Two more notes:
 
 - `while` is a reserved word, but B-Minor has no while statement (slide 18), so no
-  rule uses it. The parser reports that the statement does not exist, instead of a
-  general syntax error.
+  rule uses it, and a `while` in a program is a syntax error.
 - Slide 14 writes a parameter as `( char c )`, in C order. Slides 20 to 23 all use
   `name: type`, so the grammar follows them and treats slide 14 as a typo.
 
