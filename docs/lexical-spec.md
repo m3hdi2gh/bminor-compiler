@@ -93,30 +93,17 @@ ends; breaking one is an error (section 6):
 - an `IDENT` is at most 256 characters long;
 - an `INT` is at most 9223372036854775807 (2^63 - 1);
 - the text of a `STRING` is at most 256 characters long after escapes are resolved, so
-  `\n` counts as one character.
+  `\n` counts as one character. A character outside ASCII counts once for each of its
+  bytes.
 
-### 3.2 The course's token table
+### 3.2 Token names
 
-| Category in the course table | Token category | Examples |
-| --- | --- | --- |
-| Keywords | `KW` | `array`, `if`, `return` |
-| Identifiers | `IDENT` | `myVar`, `_count`, `x1` |
-| Integer literals | `INT` | `42`, `0`, `123` |
-| Boolean literals | `BOOL` | `true`, `false` |
-| String literals | `STRING` | `"hello\n"` |
-| Character literals | `CHAR` | `'a'`, `'\n'` |
-| Operators | `OP`, `ASSIGN` | `+`, `<=`, `==`, `&&`, `=` |
-| Delimiters | `LPAREN`, `RPAREN`, `LBRACE`, `RBRACE`, `LBRACKET`, `RBRACKET`, `COMMA`, `SEMI`, `COLON` | `(` `)` `{` `}` `[` `]` `,` `;` `:` |
-| Single-line comments | `COMMENT` | `// text` |
-| Block comments | `COMMENT` | `/* text */` |
-| Whitespace | none, skipped | spaces, tabs, line breaks |
-| Not in the table | `INVALID`, `EOF` | `@`, the end of the file |
-
-The category names follow the token stream example in the project statement.
-`bminor --tokens` prints each token in the same form, such as `KW(return)` or
-`OP(<=)`, followed by its location. A line break inside a block comment is printed
-as `\n`, so that every token takes one line, and a character that cannot be printed
-is shown by its bytes, as in `INVALID(0x07)`.
+The categories cover every row of the course's token table; whitespace gives no
+token, and `INVALID` and `EOF` are added. Their names follow the token stream example
+in the project statement. `bminor --tokens` prints each token in the same form, such as
+`KW(return)` or `OP(<=)`, followed by its location. A line break inside a block comment
+is printed as `\n`, so that every token takes one line, and a character that cannot be
+printed is shown by its bytes, as in `INVALID(0x07)`.
 
 ### 3.3 Reserved words
 
@@ -140,10 +127,6 @@ the literal: `-5` is scanned as `OP(-)` followed by `INT(5)`, and the parser bui
 negation. If the sign were part of the literal, the longest-match rule would scan `x-1`
 as `IDENT(x) INT(-1)` instead of a subtraction. The token stream example in the project
 statement also scans `n - 1` as `OP(-) INT(1)`.
-
-As a result, the smallest value, -9223372036854775808, cannot be written directly,
-because 9223372036854775808 is out of range before the minus is applied. It can be
-written as `-9223372036854775807 - 1`.
 
 ### 3.5 Character and string literals
 
@@ -204,28 +187,19 @@ Priority only chooses between matches of the same length. It never makes a match
 shorter: `returnx` is `IDENT(returnx)`, because the identifier match (7 characters) is
 longer than the keyword match (6).
 
-In the lexer, priority is a table lookup: a whole word is scanned with the identifier
-pattern, and then the word is looked up among the 15 reserved words. The result is the
-same as trying the keyword patterns first, and the automaton stays small (section 5).
-
 ### 4.3 Examples
 
 | Input | Tokens | Rule |
 | --- | --- | --- |
 | `a<=b` | `IDENT(a) OP(<=) IDENT(b)` | longest match |
-| `x==y` | `IDENT(x) OP(==) IDENT(y)` | longest match |
-| `x&&y` | `IDENT(x) OP(&&) IDENT(y)` | longest match |
 | `x=-1` | `IDENT(x) ASSIGN OP(-) INT(1)` | there is no `=-` operator, and the sign is an operator |
 | `i+++j` | `IDENT(i) OP(++) OP(+) IDENT(j)` | longest match, from left to right |
-| `x-1` | `IDENT(x) OP(-) INT(1)` | `-` is never part of a literal |
 | `return` | `KW(return)` | priority |
 | `returnx` | `IDENT(returnx)` | longest match comes before priority |
 | `Return` | `IDENT(Return)` | reserved words are lower case |
-| `true` | `BOOL(true)` | priority |
 | `123abc` | `INT(123) IDENT(abc)` | each token is the longest match; the parser reports the error |
 | `a//b` | `IDENT(a) COMMENT(//b)` | `//` is longer than `/` |
 | `"a // b"` | `STRING("a // b")` | inside a string, `//` is text |
-| `'\''` | `CHAR('\'')` | escaped quote |
 | `/* a /* b */ c */` | `COMMENT(/* a /* b */) IDENT(c) OP(*) OP(/)` | comments do not nest |
 | `a & b` | `IDENT(a) INVALID('&') IDENT(b)` | a single `&` is not a token |
 
@@ -288,7 +262,5 @@ Notes:
   for another `'` later on the same line. If there is one, the literal runs up to it
   (more than one character). If there is none, the literal ends after its one
   character, so in `x = 'a;` the `;` is still scanned as `SEMI`.
-- An unterminated string ends at the end of its line, because a string cannot span
-  lines. The line break is not part of the token.
 - A character that cannot be printed, or is not ASCII, appears in messages as its byte
   values in hexadecimal, for example `unexpected character 0x07`.
