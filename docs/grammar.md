@@ -13,7 +13,6 @@ recursive-descent parser of `bminor`. The terminals are the tokens of
 5. [Removing left recursion](#5-removing-left-recursion)
 6. [FIRST and FOLLOW](#6-first-and-follow)
 7. [Special cases](#7-special-cases)
-8. [Example derivation](#8-example-derivation)
 
 ## 1. Notation
 
@@ -243,32 +242,3 @@ Two more notes:
   rule uses it, and a `while` in a program is a syntax error.
 - Slide 14 writes a parameter as `( char c )`, in C order. Slides 20 to 23 all use
   `name: type`, so the grammar follows them and treats slide 14 as a typo.
-
-## 8. Example derivation
-
-The derivation tree of `return n * factorial(n - 1);`, from the example in the
-project statement. `a > b > c` stands for a chain of rules where each one derives
-only the next.
-
-```
-statement
-  return_stmt
-    "return"
-    expression > logical_or > logical_and > equality > relational > additive
-      multiplicative
-        exponent > unary > postfix > primary > IDENT(n)
-        "*"
-        exponent > unary > postfix
-          primary > IDENT(factorial)
-          "("
-          expr_list > expression > logical_or > logical_and > equality > relational
-            additive
-              multiplicative > exponent > unary > postfix > primary > IDENT(n)
-              "-"
-              multiplicative > exponent > unary > postfix > primary > INT(1)
-          ")"
-    ";"
-```
-
-The tree shows the precedence at work: `*` is applied to `n` and to the call, and
-the `-` stays inside the argument of the call.
