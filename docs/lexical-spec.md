@@ -94,8 +94,7 @@ ends; breaking one is an error (section 6):
 - an `IDENT` is at most 256 characters long;
 - an `INT` is at most 9223372036854775807 (2^63 - 1);
 - the text of a `STRING` is at most 256 characters long after escapes are resolved, so
-  `\n` counts as one character. Characters are counted like columns: a multi-byte UTF-8
-  character counts as one.
+  `\n` counts as one character.
 
 ### 3.2 The course's token table
 

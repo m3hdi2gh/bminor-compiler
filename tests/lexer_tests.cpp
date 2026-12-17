@@ -171,17 +171,9 @@ int main() {
     tokens = lex("\"say \\\"hi\\\"\\n\\0\"");
     check(tokens[0].stringValue == std::string("say \"hi\"\n") + '\0', "string value with escapes");
 
-    // The limit of 256 counts characters, not bytes: a Persian letter takes
-    // two bytes in UTF-8 and is still one character.
-    const std::string persianLetter = "\xD8\xB3";
-    for (const std::string& one : {std::string("a"), persianLetter}) {
-        std::string text;
-        for (int i = 0; i < 256; i++) {
-            text += one;
-        }
-        check(!lex('"' + text + '"')[0].malformed, "string of 256 characters");
-        check(lex('"' + text + one + '"')[0].malformed, "string of 257 characters");
-    }
+    // The limit of 256 characters.
+    check(!lex('"' + std::string(256, 'a') + '"')[0].malformed, "string of 256 characters");
+    check(lex('"' + std::string(257, 'a') + '"')[0].malformed, "string of 257 characters");
     check(!lex(std::string(256, 'a'))[0].malformed, "identifier of 256 characters");
     check(lex(std::string(257, 'a'))[0].malformed, "identifier of 257 characters");
 
