@@ -61,10 +61,9 @@ Each module has a header in `include/` and its code in `src/`.
 | `highlighter` | a colour category for every token, decided with the syntax tree |
 | `ansi_writer`, `html_writer` | the two output formats |
 
-All modules except `main.cpp` are compiled into the library `bminor_core`, which both
-the `bminor` program and the unit tests link. Only `main.cpp` writes to the screen:
-the AST printer and the two writers write to a stream that they are given, which is
-how the tests can check their output.
+All modules except `main.cpp` are compiled into the library `bminor_core`, which the
+`bminor` program links. Only `main.cpp` writes to the screen: the AST printer and the
+two writers write to a stream that they are given.
 
 ## 3. Data structures
 
@@ -224,15 +223,6 @@ writing the code.
 - **Output tests** run both `--highlight` modes on a copy of the factorial example with
   LF and with CR LF line endings, and check that standard output is byte for byte the
   same as the `-o` file.
-- **Unit tests** check properties that must hold for any input:
-  - lexer: the examples of lexical-spec.md, literal values, and on 2000 random inputs,
-    that the lexemes and the whitespace between them rebuild the source and that every
-    token has the right line and column;
-  - parser: valid programs give no errors; every cut-off prefix of them and 2000
-    random inputs never crash, never leave a required part of a node null, and never
-    report an error twice; the limits give exactly one error;
-  - highlighter: function, variable and type colours, error marks, and that both
-    writers keep the source text exactly.
 - `.gitattributes` keeps the test files' line endings LF on every system, because the
   outputs are compared exactly.
 

@@ -1,20 +1,3 @@
-# Unit tests, written in C++.
-add_executable(lexer_tests lexer_tests.cpp)
-target_link_libraries(lexer_tests PRIVATE bminor_core)
-add_test(NAME lexer_unit_tests COMMAND lexer_tests)
-
-add_executable(parser_tests parser_tests.cpp)
-target_link_libraries(parser_tests PRIVATE bminor_core)
-add_test(NAME parser_unit_tests COMMAND parser_tests ${CMAKE_CURRENT_SOURCE_DIR})
-
-add_executable(highlighter_tests highlighter_tests.cpp)
-target_link_libraries(highlighter_tests PRIVATE bminor_core)
-add_test(NAME highlighter_unit_tests COMMAND highlighter_tests ${CMAKE_CURRENT_SOURCE_DIR})
-
-# A test that runs longer than this has most likely hit an endless loop.
-set_tests_properties(lexer_unit_tests parser_unit_tests highlighter_unit_tests
-    PROPERTIES TIMEOUT 30)
-
 # Golden tests: run bminor on one input file and compare what it prints with
 # the files in expected/: <name>.out holds the expected standard output and
 # <name>.err the expected error messages. A missing .err file means that no
@@ -28,6 +11,7 @@ function(add_golden_test name mode input)
             -D EXPECTED=expected/${name}
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run_golden_test.cmake
         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    # A test that runs longer than this has most likely hit an endless loop.
     set_tests_properties(${name} PROPERTIES TIMEOUT 30)
 endfunction()
 

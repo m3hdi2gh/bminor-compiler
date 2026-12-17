@@ -93,8 +93,7 @@ ctest --output-on-failure
 ```
 
 `tests/valid` and `tests/invalid` hold B-Minor programs, and `tests/expected` holds what
-`bminor` must print for each of them. The unit tests (`tests/*_tests.cpp`) check the
-lexer, the parser and the highlighter on many more inputs, random ones included.
+`bminor` must print for each of them.
 
 ## Documentation
 
@@ -112,5 +111,5 @@ include/    one header per module
 src/        the modules and main.cpp
 docs/       lexical specification, grammar and design
 examples/   a sample program with its HTML and terminal output
-tests/      valid and invalid programs, expected output and unit tests
+tests/      valid and invalid programs and their expected output
 ```

@@ -11,9 +11,9 @@ else()
     add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
 
-# The compiler stages are a library, so that both the bminor program and
-# the tests can use them. Source files are listed one by one so that every
-# new module shows up here as an explicit change.
+# The compiler stages are a library, apart from the command line in main.cpp.
+# Source files are listed one by one so that every new module shows up here
+# as an explicit change.
 add_library(bminor_core STATIC
     src/token.cpp
     src/diagnostics.cpp
