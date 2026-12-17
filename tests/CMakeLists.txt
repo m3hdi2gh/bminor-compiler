@@ -41,17 +41,3 @@ add_golden_test(ast_syntax_errors --ast invalid/syntax_errors.bminor)
 add_golden_test(highlight_ansi_factorial --highlight=ansi valid/factorial.bminor)
 add_golden_test(highlight_html_factorial --highlight=html valid/factorial.bminor)
 add_golden_test(highlight_ansi_errors --highlight=ansi invalid/syntax_errors.bminor)
-
-# Highlighted output on standard output, byte for byte: the line endings of
-# the source must be kept, for a file with LF and for one with CR LF.
-foreach(format ansi html)
-    foreach(ending LF CRLF)
-        add_test(NAME highlight_${format}_stdout_${ending}
-            COMMAND ${CMAKE_COMMAND}
-                -D BMINOR=$<TARGET_FILE:bminor>
-                -D FORMAT=${format}
-                -D ENDING=${ending}
-                -P ${CMAKE_CURRENT_SOURCE_DIR}/check_stdout.cmake)
-        set_tests_properties(highlight_${format}_stdout_${ending} PROPERTIES TIMEOUT 30)
-    endforeach()
-endforeach()

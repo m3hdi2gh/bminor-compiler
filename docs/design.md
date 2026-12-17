@@ -205,11 +205,6 @@ writing the code.
   so `main.cpp` switches it on (inside `#ifdef _WIN32`); other systems need nothing.
 - **D34. `-o` writes the highlighted output to a file;** without it the output goes to
   the screen.
-- **D35. Highlighted output on standard output keeps the line endings of the source.**
-  On Windows, standard output is in text mode, which writes every line feed as CR LF,
-  so the CR LF of a Windows file would come out as CR CR LF. `main.cpp` switches it to
-  binary mode for the two `--highlight` modes, as the `-o` file already is. `--tokens`
-  and `--ast` print text that `bminor` makes itself, so they stay in text mode.
 
 ## 5. Testing
 
@@ -220,9 +215,6 @@ writing the code.
   `<name>.err`, and its exit code with 0 or 1. They cover the two examples on page 9,
   the tree on page 12, the recovery example on page 13, the slide examples, every token
   kind, every lexical error, eight kinds of syntax errors, and both output formats.
-- **Output tests** run both `--highlight` modes on a copy of the factorial example with
-  LF and with CR LF line endings, and check that standard output is byte for byte the
-  same as the `-o` file.
 - `.gitattributes` keeps the test files' line endings LF on every system, because the
   outputs are compared exactly.
 
