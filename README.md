@@ -101,8 +101,8 @@ ctest --output-on-failure
   matching rules and lexical errors.
 - [Grammar](docs/grammar.md): the EBNF grammar, operator precedence and the LL(1)
   analysis behind the parser.
-- [Design](docs/design.md): how the parts fit together, the data structures, and every
-  design decision with its reason.
+- [Design](docs/design.md): how the parts fit together, the data structures, and the
+  main design decisions with their reasons.
 
 ## Layout
 

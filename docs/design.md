@@ -1,7 +1,7 @@
 # bminor Design
 
 This document explains how the parts of `bminor` fit together, why the main data
-structures were chosen, and every design decision together with its reason. The token
+structures were chosen, and the main design decisions with their reasons. The token
 rules are in [lexical-spec.md](lexical-spec.md) and the grammar is in
 [grammar.md](grammar.md).
 
@@ -98,15 +98,11 @@ token, so the writers simply read `categories[i]` for `tokens[i]`.
 
 ## 4. Design decisions
 
-Decisions D1 to D22 were made while planning; the ones after D22 came up while
-writing the code.
-
 ### 4.1 Approach
 
 - **D1. The lexer is a hand-written DFA.** A `switch` on the first character of a
-  token chooses a group of states. The project statement presents the lexer as a DFA
-  built from regular expressions; writing it by hand needs no library, gives full
-  control over positions and error recovery, and is easy to explain and to change.
+  token chooses a group of states. It needs no library, gives full control over
+  positions and error recovery, and is easy to explain and to change.
 - **D2. The parser is recursive descent,** with one function for each grammar rule.
   It is the usual LL method named in the project statement, the code has the same
   shape as the grammar, and error recovery fits naturally into the functions. An LR
@@ -119,52 +115,46 @@ writing the code.
 
 - **D4. A literal has no sign.** `-5` is `OP(-)` and `INT(5)`, and the parser builds
   the negation. With a signed literal, `x-1` would become `x` and `-1`.
-- **D5. An integer literal must fit in a signed 64-bit integer**, the type of
-  `integer`; a larger one is a lexical error.
-- **D6. An identifier or a string literal may have at most 256 characters**, the limit
-  on slides 5 and 9.
-- **D7. `true` and `false` get their own category, `BOOL`,** because the course's token
-  table lists Boolean literals separately.
-- **D8. Type names such as `integer` are keywords for the lexer.** The example on page 9
-  prints `KW(integer)`; the highlighter gives them the type colour later, using the tree.
-- **D9. Comments become `COMMENT` tokens.** The parser skips them, but the highlighter
+- **D5. The limits of the language are checked by the lexer.** An integer literal must
+  fit in a signed 64-bit integer, the type of `integer`, and an identifier or a string
+  literal may have at most 256 characters (slides 5 and 9).
+- **D6. `true` and `false` are `BOOL` tokens, and type names such as `integer` are
+  keywords.** The course's token table lists Boolean literals separately, and the
+  example on page 9 prints `KW(integer)`; the highlighter gives the type names their
+  colour later, using the tree.
+- **D7. Comments become `COMMENT` tokens.** The parser skips them, but the highlighter
   needs them, and every token keeps its offset, to print the source exactly.
-- **D10. An unterminated string ends at the end of its line** and is reported at its
-  opening quote: a string cannot span lines, so the error stays on that line.
-- **D11. An unterminated block comment runs to the end of the file** and is reported
-  at its `/*`; there is no other place where it could end.
-- **D12. A bad character literal is an error:** an empty one, one with more than one
-  character, and one without its closing quote (lexical-spec.md, section 6).
-- **D13. Lines and columns start at 1, and a tab is one column,** as in the example on
-  page 9, which reports `@` at 1:15.
-- **D21. A broken token keeps its category and is marked as malformed.** An
-  unterminated string is still a `STRING`, so the parser can read the rest of the
-  statement normally.
-- **D22. A UTF-8 character is one column, and outside comments and literals it is one
-  `INVALID` token.** A Persian comment does not shift the columns of later tokens, and
-  a stray Persian letter gives one error, not one per byte.
+- **D8. Lines and columns start at 1, and every character is one column,** as in the
+  example on page 9, which reports `@` at 1:15. A tab is one column, and so is a
+  multi-byte UTF-8 character: a Persian comment does not shift the columns of later
+  tokens, and a stray Persian letter in the code is one `INVALID` token.
+- **D9. A broken token keeps its category and is marked as malformed.** An
+  unterminated string is still a `STRING` that ends at the end of its line, and an
+  unterminated block comment is a `COMMENT` that runs to the end of the file, so the
+  parser can read the rest of the statement normally. All cases are listed in
+  lexical-spec.md, section 6.
 
 ### 4.3 Grammar and parser
 
-- **D14 and D15. Operator precedence follows C.** Slide 11 says the precedence is
-  similar to C, so `&&` is above `||`, and `<` `<=` `>` `>=` are above `==` `!=`, even
-  though the slide's table puts each pair in one row (grammar.md, section 3).
-- **D16. `^` and `=` group from the right, all other binary operators from the left.**
-- **D17. Unary minus is above `^`,** as in the slide's table, so `-2^2` is `(-2)^2`.
-- **D18. Each of the three parts of a `for` may be empty,** as in C.
-- **D19. An `else` belongs to the nearest `if`** that has none yet.
-- **D20. B-Minor has no while loop (slide 18).** `while` is only a reserved word: no
+- **D10. Operator precedence follows C.** Slide 11 says the precedence is similar to
+  C, so `&&` is above `||`, and `<` `<=` `>` `>=` are above `==` `!=`, even though the
+  slide's table puts each pair in one row (grammar.md, section 3).
+- **D11. `^` and `=` group from the right, all other binary operators from the left.**
+  Unary minus is above `^`, as in the slide's table, so `-2^2` is `(-2)^2`.
+- **D12. `for` and `if` work as in C:** each of the three parts of a `for` may be
+  empty, and an `else` belongs to the nearest `if` that has none yet.
+- **D13. B-Minor has no while loop (slide 18).** `while` is only a reserved word: no
   grammar rule uses it, so a `while` in a program is a syntax error.
-- **D23. Every node's location is the location of its first token,** as the project
+- **D14. Every node's location is the location of its first token,** as the project
   statement asks; for `a + b` that is the location of `a`. Parentheses only group, so
   they get no node, but a node that begins with one starts there: in `(1 + 2) * 3` the
   product starts at the parenthesis and the sum at `1`.
-- **D24. One rule is checked by the parser,** because the grammar alone allows more:
+- **D15. One rule is checked by the parser,** because the grammar alone allows more:
   only a function name can be called. This error does not disturb parsing.
 
 ### 4.4 Error recovery
 
-- **D25. The parser uses panic-mode recovery:**
+- **D16. The parser uses panic-mode recovery:**
   - the first error is reported, and later errors are not reported until the parser
     has recovered, because they are most often caused by the first one;
   - a missing token is treated as if it were there, so `if (a > 0 {` reports the
@@ -175,36 +165,33 @@ writing the code.
     token that can begin a statement; after each top-level declaration, it skips to the
     next declaration;
   - an error that repeats the previous one exactly is reported only once.
-- **D26. The parser has two limits:** nesting deeper than 200 levels, and more than
+- **D17. The parser has two limits:** nesting deeper than 200 levels, and more than
   1000 operators in one chain such as `1+1+...`. Beyond a limit, one error is
-  reported and the rest of the file is skipped. Without limits, a hostile input could
-  make the recursive functions overflow the call stack; C compilers have the same kind
-  of limits, and real programs stay far below them.
-- **D27. Errors are printed sorted by their position,** in the form
+  reported and the rest of the file is skipped. Without limits, a very deep input
+  would make the recursive functions overflow the call stack and crash the program.
+- **D18. Errors are printed sorted by their position,** in the form
   `file:line:column: error: message`, after the normal output.
 
 ### 4.5 Highlighting and output
 
-- **D28. Names are coloured by the kind of node they are in:** the name of a
+- **D19. Names are coloured by the kind of node they are in:** the name of a
   `FuncDecl` and the callee of a `CallExpr` are functions; the names of `VarDecl` and
   `Param` nodes and every `Identifier` are variables. From the tokens alone, `f` in
   `f(x)` looks the same as `x`; only the tree tells them apart, and looking at the next
   token instead would be a guess.
-- **D29. `function` and `array` keep the keyword colour,** because Table 1 on page 14
+- **D20. `function` and `array` keep the keyword colour,** because Table 1 on page 14
   lists `function` among the keywords; `integer`, `boolean`, `char`, `string` and
   `void` get the type colour. Punctuation has no colour.
-- **D30. Error colour (red underline)** goes to every malformed token and to the token
+- **D21. Error colour (red underline)** goes to every malformed token and to the token
   at the position of each reported error.
-- **D31. The writers copy the text between tokens from the source.** Removing the
+- **D22. The writers copy the text between tokens from the source.** Removing the
   colour codes from the ANSI output, or the tags from the HTML, gives back the source
-  byte for byte.
-- **D32. The HTML output is one standalone page:** an embedded style sheet, one
+  text.
+- **D23. The HTML output is one standalone page:** an embedded style sheet, one
   `<pre>` block, a `<span class="...">` per token, `&`, `<` and `>` escaped, and no
   JavaScript. A line break follows `<pre>`, because browsers drop the first one.
-- **D33. Windows consoles show ANSI colours only after a console mode is switched on,**
+- **D24. Windows consoles show ANSI colours only after a console mode is switched on,**
   so `main.cpp` switches it on (inside `#ifdef _WIN32`); other systems need nothing.
-- **D34. `-o` writes the highlighted output to a file;** without it the output goes to
-  the screen.
 
 ## 5. Testing
 
