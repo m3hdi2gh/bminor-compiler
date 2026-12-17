@@ -372,8 +372,7 @@ The highlighter underlines both kinds in red.
 
 | Problem | Example | Message | Token | Scanning continues |
 | --- | --- | --- | --- | --- |
-| Unknown character | `5@;` | `unexpected character '@'` | `INVALID('@')` | after the character |
-| A single `&` or `\|` | `a & b` | `unexpected character '&' (did you mean '&&'?)` | `INVALID('&')` | after the character |
+| Unknown character, or a single `&` or `\|` | `5@;` | `unexpected character '@'` | `INVALID('@')` | after the character |
 | Unterminated string | `"abc` and the line ends | `unterminated string literal` | `STRING` up to the end of the line | at the line break |
 | String too long | 300 characters | `string literal longer than 256 characters` | `STRING` | after the closing quote |
 | Empty character literal | `''` | `empty character literal` | `CHAR` | after the second quote |

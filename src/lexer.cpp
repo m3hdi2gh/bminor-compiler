@@ -116,17 +116,11 @@ Token Lexer::scanToken() {
             }
             return makeToken(TokenType::Assign);
         case '&':
-        case '|': {
+        case '|':
             if (match(c)) {
                 return makeToken(TokenType::Operator);  // && or ||
             }
-            // A single & or | is not a B-Minor operator.
-            Token token = makeToken(TokenType::Invalid);
-            const std::string doubled(2, c);
-            error(token,
-                  "unexpected character '" + token.lexeme + "' (did you mean '" + doubled + "'?)");
-            return token;
-        }
+            return scanInvalid();  // a single & or | is not a B-Minor operator
         case '*':
         case '%':
         case '^':

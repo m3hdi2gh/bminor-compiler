@@ -1,6 +1,6 @@
 invalid/lexical_errors.bminor:2:16: error: unexpected character '@'
-invalid/lexical_errors.bminor:3:16: error: unexpected character '&' (did you mean '&&'?)
-invalid/lexical_errors.bminor:3:20: error: unexpected character '|' (did you mean '||'?)
+invalid/lexical_errors.bminor:3:16: error: unexpected character '&'
+invalid/lexical_errors.bminor:3:20: error: unexpected character '|'
 invalid/lexical_errors.bminor:4:13: error: unterminated string literal
 invalid/lexical_errors.bminor:5:11: error: empty character literal
 invalid/lexical_errors.bminor:6:11: error: character literal must contain one ASCII character or one escape
