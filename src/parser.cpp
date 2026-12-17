@@ -416,12 +416,6 @@ std::unique_ptr<Expr> Parser::parseExpression() {
         return left;
     }
     advance();  // "="
-    // The grammar allows any expression on the left; only a variable or an
-    // array element can really be assigned to.
-    if (dynamic_cast<Identifier*>(left.get()) == nullptr &&
-        dynamic_cast<IndexExpr*>(left.get()) == nullptr) {
-        errorAt(left->loc, "the left side of '=' must be a variable or an array element");
-    }
     auto assign = std::make_unique<AssignExpr>();
     assign->loc = start;
     assign->target = std::move(left);
@@ -742,9 +736,9 @@ void Parser::error(const std::string& message) {
     panicking_ = true;
 }
 
-// Reports an error that does not disturb parsing, such as a wrong
-// assignment target. In panic mode it is a likely consequence of the first
-// error, so it is not reported.
+// Reports an error that does not disturb parsing: a call of something that
+// is not a function name. In panic mode it is a likely consequence of the
+// first error, so it is not reported.
 void Parser::errorAt(const SourceLocation& loc, const std::string& message) {
     if (!panicking_ && !gaveUp_) {
         diagnostics_.error(loc, message);

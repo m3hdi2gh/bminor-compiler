@@ -20,19 +20,16 @@ g: function void () = {
     // 5. Extra tokens in a statement.
     a = 5 6 7;
 
-    // 6. Only a variable or an array element can be assigned to.
-    a + 1 = 2;
-
-    // 7. An else without an if.
+    // 6. An else without an if.
     else print a;
 
     print b;
 }
 
-// 8. A statement outside of any function.
+// 7. A statement outside of any function.
 a = 3;
 
-// 9. A missing ')', and a block that is still open at the end of the file.
+// 8. A missing ')', and a block that is still open at the end of the file.
 main: function integer () = {
     if (a > 0 {
         return a;

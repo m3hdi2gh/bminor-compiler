@@ -49,7 +49,7 @@ add_golden_test(ast_all_kinds --ast valid/all_tokens.bminor)
 add_golden_test(ast_empty --ast valid/empty.bminor)
 
 # Recovery from syntax errors: the example on page 13 of the project
-# statement, and a file with one error in each of its nine parts.
+# statement, and a file with one error in each of its eight parts.
 add_golden_test(ast_page13 --ast invalid/page13.bminor)
 add_golden_test(ast_syntax_errors --ast invalid/syntax_errors.bminor)
 

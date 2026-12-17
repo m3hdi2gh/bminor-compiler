@@ -83,10 +83,10 @@ declarations of slides 7 and 10, the `print` statement of slide 19, `square`
 (slide 20), `printarray` (slide 22), and `puts` and `main` (slide 23).
 
 The grammar describes only the shape of a program. Rules such as "`void` is only a
-return type", "a global initializer is a constant" and "functions do not nest" are
-checked later, on the syntax tree. Two rules are simple enough for the parser to
-check already: only a variable or an array element can stand left of `=`, and only
-a function name can be called.
+return type", "a global initializer is a constant", "functions do not nest" and
+"only a variable or an array element can stand left of `=`" are checked later, on
+the syntax tree. One rule is simple enough for the parser to check already: only a
+function name can be called.
 
 ## 3. Operator precedence
 
