@@ -364,8 +364,8 @@ Two kinds of tokens carry errors:
   one character; a multi-byte UTF-8 character counts as one.
 - A **malformed** token started correctly but is broken, such as a string with no
   closing quote. It keeps its category (`STRING`, `CHAR`, `COMMENT`, `INT` or `IDENT`)
-  and is marked malformed. The parser can still read the rest of the statement, so one
-  mistake gives one error message instead of an extra syntax error.
+  and is marked malformed. The parser reads it like a correct token of that category,
+  so a mistake such as `'ab'` gives no extra syntax error.
 
 The highlighter underlines both kinds in red.
 

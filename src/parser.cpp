@@ -48,15 +48,9 @@ std::unique_ptr<Expr> makeBinary(const SourceLocation& start, const std::string&
 
 Parser::Parser(const std::vector<Token>& tokens, DiagnosticList& diagnostics)
     : tokens_(tokens), diagnostics_(diagnostics) {
-    // A token is marked when it, or a token just before it, has a lexical
-    // error (a skipped INVALID token included).
-    bool lexicalError = false;
     for (std::size_t i = 0; i < tokens.size(); i++) {
-        lexicalError = lexicalError || tokens[i].malformed;
         if (tokens[i].type != TokenType::Comment && tokens[i].type != TokenType::Invalid) {
             significant_.push_back(i);
-            afterLexicalError_.push_back(lexicalError);
-            lexicalError = tokens[i].malformed;
         }
     }
 }
@@ -734,17 +728,15 @@ bool Parser::expect(TokenType type, const char* text) {
 
 // Reports a syntax error at the next token and enters panic mode. Until the
 // parser has recovered, further errors are not reported, because they are
-// most often caused by the first one. For the same reason an error right
-// next to a token that the lexer has already reported is not reported again:
-// an unterminated string, for example, has swallowed the ';' after it. And an
-// error that repeats the previous one exactly, such as a second missing '}'
-// at the end of the file, is reported only once.
+// most often caused by the first one. And an error that repeats the previous
+// one exactly, such as a second missing '}' at the end of the file, is
+// reported only once.
 void Parser::error(const std::string& message) {
     const std::vector<Diagnostic>& reported = diagnostics_.items();
     const bool repeated = !reported.empty() && reported.back().message == message &&
                           reported.back().loc.line == peek().loc.line &&
                           reported.back().loc.column == peek().loc.column;
-    if (!panicking_ && !gaveUp_ && !afterLexicalError_[current_] && !repeated) {
+    if (!panicking_ && !gaveUp_ && !repeated) {
         diagnostics_.error(peek().loc, message);
     }
     panicking_ = true;

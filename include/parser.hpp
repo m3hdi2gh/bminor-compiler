@@ -99,7 +99,6 @@ private:
     const std::vector<Token>& tokens_;
     DiagnosticList& diagnostics_;
     std::vector<std::size_t> significant_;  // positions of the tokens the parser reads
-    std::vector<bool> afterLexicalError_;   // for each of them: next to a lexical error
     std::size_t current_ = 0;               // index into significant_ of the next token
     bool panicking_ = false;                // true from an error until recovery
     bool gaveUp_ = false;                   // a limit was exceeded; the rest is skipped

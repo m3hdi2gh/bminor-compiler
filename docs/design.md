@@ -139,8 +139,8 @@ writing the code.
 - **D13. Lines and columns start at 1, and a tab is one column,** as in the example on
   page 9, which reports `@` at 1:15.
 - **D21. A broken token keeps its category and is marked as malformed.** An
-  unterminated string is still a `STRING`, so the parser reads the rest of the
-  statement normally and one mistake gives one error.
+  unterminated string is still a `STRING`, so the parser can read the rest of the
+  statement normally.
 - **D22. A UTF-8 character is one column, and outside comments and literals it is one
   `INVALID` token.** A Persian comment does not shift the columns of later tokens, and
   a stray Persian letter gives one error, not one per byte.
@@ -177,8 +177,7 @@ writing the code.
   - after each statement, the parser skips tokens to just after a `;` or `}`, or to a
     token that can begin a statement; after each top-level declaration, it skips to the
     next declaration;
-  - an error right next to a token that the lexer already reported is not reported
-    again, and an error that repeats the previous one exactly is reported only once.
+  - an error that repeats the previous one exactly is reported only once.
 - **D26. The parser has two limits:** nesting deeper than 200 levels, and more than
   1000 operators in one chain such as `1+1+...`. Beyond a limit, one error is
   reported and the rest of the file is skipped. Without limits, a hostile input could
