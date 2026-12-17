@@ -61,9 +61,8 @@ Each module has a header in `include/` and its code in `src/`.
 | `highlighter` | a colour category for every token, decided with the syntax tree |
 | `ansi_writer`, `html_writer` | the two output formats |
 
-All modules except `main.cpp` are compiled into the library `bminor_core`, which the
-`bminor` program links. Only `main.cpp` writes to the screen: the AST printer and the
-two writers write to a stream that they are given.
+Only `main.cpp` writes to the screen: the AST printer and the two writers write to a
+stream that they are given.
 
 ## 3. Data structures
 

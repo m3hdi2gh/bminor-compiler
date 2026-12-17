@@ -11,10 +11,10 @@ else()
     add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
 
-# The compiler stages are a library, apart from the command line in main.cpp.
 # Source files are listed one by one so that every new module shows up here
 # as an explicit change.
-add_library(bminor_core STATIC
+add_executable(bminor
+    src/main.cpp
     src/token.cpp
     src/diagnostics.cpp
     src/lexer.cpp
@@ -25,10 +25,7 @@ add_library(bminor_core STATIC
     src/ansi_writer.cpp
     src/html_writer.cpp
 )
-target_include_directories(bminor_core PUBLIC include)
-
-add_executable(bminor src/main.cpp)
-target_link_libraries(bminor PRIVATE bminor_core)
+target_include_directories(bminor PRIVATE include)
 
 enable_testing()
 add_subdirectory(tests)
