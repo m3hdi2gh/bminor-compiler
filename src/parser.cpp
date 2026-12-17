@@ -560,8 +560,9 @@ std::unique_ptr<Expr> Parser::parsePostfix() {
             if (auto* name = dynamic_cast<Identifier*>(expr.get())) {
                 call->callee = name->name;
                 call->calleeToken = name->token;
-            } else {
-                errorAt(expr->loc, "only a function name can be called");
+            } else if (!panicking_ && !gaveUp_) {
+                // Reported at the callee, and parsing goes on normally.
+                diagnostics_.error(expr->loc, "only a function name can be called");
             }
             if (!check(TokenType::RParen)) {
                 call->args = parseExprList();
@@ -717,15 +718,6 @@ void Parser::error(const std::string& message) {
         diagnostics_.error(peek().loc, message);
     }
     panicking_ = true;
-}
-
-// Reports an error that does not disturb parsing: a call of something that
-// is not a function name. In panic mode it is a likely consequence of the
-// first error, so it is not reported.
-void Parser::errorAt(const SourceLocation& loc, const std::string& message) {
-    if (!panicking_ && !gaveUp_) {
-        diagnostics_.error(loc, message);
-    }
 }
 
 // Stands for an expression that is missing at the next token.

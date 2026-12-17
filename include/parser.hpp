@@ -87,7 +87,6 @@ private:
 
     // Errors and recovery
     void error(const std::string& message);
-    void errorAt(const SourceLocation& loc, const std::string& message);
     std::unique_ptr<Expr> errorExpr();
     bool tooDeep();
     bool chainTooLong(int& operators);
